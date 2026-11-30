@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 — 2026-11-30
+
+- Fix a crash on startup (`ArgumentOutOfRangeException` in `LoadSettings`): drop-down lists are now
+  filled before saved settings are applied.
+
 ## 1.5.0 — 2026-11-27
 
 - Show the language picker once for existing profiles when upgrading, with language names and

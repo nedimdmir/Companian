@@ -158,6 +158,7 @@ namespace Companian
             MinimumSize = new Size(940, 620);
 
             loading = true;
+            FillCombos(); // LoadSettings sets SelectedIndex, which throws on an empty ComboBox
             LoadSettings();
             ApplyTexts(false);
             loading = false;
@@ -915,6 +916,16 @@ namespace Companian
             loading = was;
         }
 
+        private void FillCombos()
+        {
+            SetCombo(cbButton, "btn_left", "btn_right", "btn_middle");
+            SetCombo(cbClickType, "clk_single", "clk_double");
+            SetCombo(sqButton, "btn_left", "btn_right", "btn_middle");
+            SetCombo(sqType, "clk_single", "clk_double");
+            SetCombo(cbAction, Power.ActionKeys);
+            SetCombo(cbTheme, "th_dark", "th_light");
+        }
+
         private void ApplyTexts(bool refreshRows)
         {
             foreach (KeyValuePair<Control, string> kv in texts)
@@ -922,12 +933,7 @@ namespace Companian
             for (int i = 0; i < navItems.Count; i++)
                 navItems[i].Text = Lang.T(NavKeys[i]);
 
-            SetCombo(cbButton, "btn_left", "btn_right", "btn_middle");
-            SetCombo(cbClickType, "clk_single", "clk_double");
-            SetCombo(sqButton, "btn_left", "btn_right", "btn_middle");
-            SetCombo(sqType, "clk_single", "clk_double");
-            SetCombo(cbAction, Power.ActionKeys);
-            SetCombo(cbTheme, "th_dark", "th_light");
+            FillCombos();
 
             lvRm.Columns[0].Text = Lang.T("rm_col_msg");
             lvRm.Columns[1].Text = Lang.T("rm_col_next");
