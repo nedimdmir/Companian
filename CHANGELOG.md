@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 — 2026-12-27
+
+- Add a window-relative auto-click target that follows the selected window when it moves.
+- Stop and report when Windows rejects mouse input or the selected target window closes.
+- Add French to the first-launch and Settings language selectors, with translations for navigation, clicker and common settings.
+- Update the README with the new clicker workflow and language coverage.
+
 ## 1.5.2 — 2026-12-27
 
 - Clarify that choosing a local installer queues it; users then start the selected install batch.

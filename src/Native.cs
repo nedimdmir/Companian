@@ -14,6 +14,15 @@ namespace Companian
         }
 
         [StructLayout(LayoutKind.Sequential)]
+        public struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
         public struct MOUSEINPUT
         {
             public int dx;
@@ -74,6 +83,14 @@ namespace Companian
         [DllImport("user32.dll")]
         public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
 
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool IsWindow(IntPtr hwnd);
+
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
@@ -117,7 +134,7 @@ namespace Companian
         public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
         /// <summary>Sends one or more mouse events in a single SendInput call.</summary>
-        public static void SendMouse(params uint[] flags)
+        public static bool SendMouse(params uint[] flags)
         {
             INPUT[] inputs = new INPUT[flags.Length];
             for (int i = 0; i < flags.Length; i++)
@@ -125,7 +142,7 @@ namespace Companian
                 inputs[i].type = INPUT_MOUSE;
                 inputs[i].mi.dwFlags = flags[i];
             }
-            SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
+            return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT))) == inputs.Length;
         }
 
         /// <summary>Moves the mouse by a relative amount (used by the keep-awake nudge).</summary>

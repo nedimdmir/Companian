@@ -4,11 +4,11 @@ using System.Globalization;
 
 namespace Companian
 {
-    /// <summary>Runtime-switchable UI translations. Column order: tr, en, de, es.</summary>
+    /// <summary>Runtime-switchable UI translations. Column order: tr, en, de, es, fr.</summary>
     internal static class Lang
     {
-        public static readonly string[] Codes = { "tr", "en", "de", "es" };
-        public static readonly string[] Names = { "Türkçe", "English", "Deutsch", "Español" };
+        public static readonly string[] Codes = { "tr", "en", "de", "es", "fr" };
+        public static readonly string[] Names = { "Türkçe", "English", "Deutsch", "Español", "Français" };
 
         private static readonly Dictionary<string, string[]> map = new Dictionary<string, string[]>();
         private static int current = 1;
@@ -56,6 +56,13 @@ namespace Companian
             map[key] = new[] { tr, en, de, es };
         }
 
+        private static void AF(string key, string fr)
+        {
+            string[] values;
+            if (!map.TryGetValue(key, out values)) return;
+            map[key] = new[] { values[0], values[1], values[2], values[3], fr };
+        }
+
         static Lang()
         {
             // Navigation
@@ -80,6 +87,11 @@ namespace Companian
             A("clk_card_pos", "Tıklama konumu", "Click position", "Klickposition", "Posición del clic");
             A("clk_pos_cursor", "İmlecin bulunduğu yer", "Wherever the cursor is", "Aktuelle Mausposition", "Donde esté el cursor");
             A("clk_pos_fixed", "Sabit konum:", "Fixed position:", "Feste Position:", "Posición fija:");
+            A("clk_pos_window", "Pencere içindeki konumu izle", "Track a position inside a window", "Position im Fenster verfolgen", "Seguir una posición dentro de una ventana");
+            A("clk_window_pick", "Pencerede hedef seç (3 sn)", "Pick a target in a window (3 s)", "Ziel im Fenster wählen (3 s)", "Elegir objetivo en una ventana (3 s)");
+            A("clk_window_hint", "Hedefi seçmek için düğmeye bas, 3 saniye içinde pencere içindeki noktaya gel. Pencere taşınırsa hedef de taşınır; seçim uygulama kapanana kadar geçerlidir.", "Click the button, then point at a spot inside the window within 3 seconds. The target follows the window and stays selected until Companian closes.", "Klicken Sie auf die Schaltfläche und zeigen Sie binnen 3 Sekunden auf eine Stelle im Fenster. Das Ziel folgt dem Fenster und bleibt bis zum Schließen von Companian ausgewählt.", "Pulsa el botón y señala un punto de la ventana en 3 segundos. El objetivo sigue a la ventana y permanece seleccionado hasta cerrar Companian.");
+            A("clk_window_invalid", "Hedef pencere bulunamadı. Tekrar seç.", "Target window not found. Pick again.", "Zielfenster nicht gefunden. Erneut wählen.", "Ventana objetivo no encontrada. Elígela de nuevo.");
+            A("clk_input_fail", "Windows tıklamayı hedefe iletemedi. Hedef uygulama yönetici olarak çalışıyorsa Companian'ı da yönetici olarak aç.", "Windows could not send the click. If the target app runs as administrator, run Companian as administrator too.", "Windows konnte den Klick nicht senden. Wenn die Ziel-App als Administrator läuft, starten Sie auch Companian als Administrator.", "Windows no pudo enviar el clic. Si la aplicación de destino se ejecuta como administrador, inicia también Companian como administrador.");
             A("clk_pick", "Konum seç (3 sn)", "Pick position (3 s)", "Position wählen (3 s)", "Elegir posición (3 s)");
             A("clk_picking", "İmleci hedefe götür: {0}...", "Move the cursor to the target: {0}...", "Maus zum Ziel bewegen: {0}...", "Mueve el cursor al objetivo: {0}...");
             A("clk_pick_hint", "İpucu: F8'e basarak imlecin olduğu yeri anında kaydedebilirsin.",
@@ -378,6 +390,31 @@ namespace Companian
             A("st_about", "Companian v{0} · Açık kaynak, MIT lisansı", "Companian v{0} · Open source, MIT license",
                 "Companian v{0} · Open Source, MIT-Lizenz", "Companian v{0} · Código abierto, licencia MIT");
             A("st_github", "GitHub sayfasını aç", "Open the GitHub page", "GitHub-Seite öffnen", "Abrir la página de GitHub");
+
+            // French translations for the main navigation, clicker workflow and common settings.
+            AF("nav_clicker", "Clic automatique"); AF("nav_shutdown", "Minuterie d’arrêt"); AF("nav_awake", "Garder actif");
+            AF("nav_reminder", "Rappels"); AF("nav_setup", "Installation groupée"); AF("nav_settings", "Paramètres");
+            AF("clk_sub", "Clique automatiquement à l’endroit choisi, à la vitesse et au nombre souhaités.");
+            AF("clk_card_pos", "Position du clic"); AF("clk_pos_cursor", "Position actuelle du curseur");
+            AF("clk_pos_fixed", "Position fixe :"); AF("clk_pos_window", "Suivre une position dans une fenêtre");
+            AF("clk_window_pick", "Choisir une cible dans la fenêtre (3 s)"); AF("clk_window_invalid", "Fenêtre cible introuvable. Choisissez à nouveau.");
+            AF("clk_window_hint", "Cliquez sur le bouton puis pointez un endroit dans la fenêtre en 3 secondes. La cible suit la fenêtre et reste sélectionnée jusqu’à la fermeture de Companian.");
+            AF("clk_input_fail", "Windows n’a pas pu envoyer le clic. Si l’application cible est lancée en tant qu’administrateur, lancez aussi Companian en tant qu’administrateur.");
+            AF("clk_pick", "Choisir la position (3 s)"); AF("clk_picking", "Placez le curseur sur la cible : {0}…");
+            AF("clk_pick_hint", "Astuce : appuyez sur F8 pour enregistrer immédiatement la position du curseur.");
+            AF("clk_live", "Curseur : {0}, {1}"); AF("clk_card_click", "Clic"); AF("clk_button", "Bouton de souris :");
+            AF("btn_left", "Gauche"); AF("btn_right", "Droite"); AF("btn_middle", "Milieu"); AF("clk_type", "Type :");
+            AF("clk_single", "Clic simple"); AF("clk_double", "Double clic"); AF("clk_interval", "Intervalle entre les clics :");
+            AF("clk_rate", "≈ {0} clics par seconde"); AF("clk_card_repeat", "Durée des clics");
+            AF("clk_rep_count", "Nombre de clics défini :"); AF("clk_rep_duration", "Cliquer pendant (s) :");
+            AF("clk_rep_infinite", "En continu (jusqu’à l’arrêt)"); AF("clk_delay", "Attendre avant de commencer (s) :");
+            AF("clk_start", "Démarrer (F6)"); AF("clk_stop", "Arrêter (F6)");
+            AF("clk_idle", "Prêt. Appuyez sur F6 pour démarrer ou arrêter à tout moment.");
+            AF("clk_running", "En cours : {0} clics"); AF("clk_waiting", "Démarrage dans {0} s…");
+            AF("clk_done", "Terminé : {0} clics au total"); AF("clk_bad_interval", "L’intervalle doit être d’au moins 1 ms.");
+            AF("st_card_general", "Général"); AF("st_language", "Langue :"); AF("st_theme", "Thème :");
+            AF("th_dark", "Sombre"); AF("th_light", "Clair"); AF("st_ontop", "Garder la fenêtre au premier plan");
+            AF("st_card_about", "À propos"); AF("st_github", "Ouvrir la page GitHub");
 
             // Tray / misc
             A("tr_show", "Göster", "Show", "Anzeigen", "Mostrar");

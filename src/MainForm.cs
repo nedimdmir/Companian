@@ -56,7 +56,7 @@ namespace Companian
         // Auto clicker
         private Button btnClicker, btnPick;
         private Label lblClickerStatus, lblLivePos, lblRate;
-        private RadioButton rbCursor, rbFixed, rbCount, rbDuration, rbInfinite;
+        private RadioButton rbCursor, rbFixed, rbWindow, rbCount, rbDuration, rbInfinite;
         private NumericUpDown nX, nY, nH, nM, nS, nMs, nCount, nDuration, nDelay;
         private ComboBox cbButton, cbClickType;
         private ClickerState clickerState = ClickerState.Idle;
@@ -64,6 +64,9 @@ namespace Companian
         private string clickerErrorKey;
         private int pickLeft;
         private Button pickButton;
+        private bool pickingWindowTarget;
+        private IntPtr targetWindow;
+        private int targetOffsetX, targetOffsetY;
 
         // Click sequence (list of positions, each with its own wait)
         private readonly List<ClickStep> steps = new List<ClickStep>();
@@ -167,7 +170,8 @@ namespace Companian
 
             clicker.Countdown += delegate(int s) { Ui(delegate { SetClickerState(ClickerState.Waiting, s); }); };
             clicker.Progress += delegate(int n) { Ui(delegate { SetClickerState(ClickerState.Running, n); }); };
-            clicker.Finished += delegate(int n) { Ui(delegate { SetClickerState(ClickerState.Done, n); }); };
+            clicker.Failed += delegate { Ui(delegate { clickerErrorKey = "clk_input_fail"; }); };
+            clicker.Finished += delegate(int n) { Ui(delegate { SetClickerState(clickerErrorKey == null ? ClickerState.Done : ClickerState.Idle, n); }); };
             setup.ItemChanged += delegate(SetupItem it) { Ui(delegate { UpdateSetupRow(it); UpdateSetupUi(); }); };
             setup.Log += delegate(string line) { Ui(delegate { AppendSetupLog(line); }); };
             setup.Finished += delegate { Ui(delegate { UpdateSetupUi(); }); };
@@ -522,6 +526,7 @@ namespace Companian
 
             rbCursor = Radio("clk_pos_cursor");
             rbFixed = Radio("clk_pos_fixed");
+            rbWindow = Radio("clk_pos_window");
             rbSequence = Radio("clk_pos_sequence");
             rbSequence.CheckedChanged += delegate { UpdateSequenceMode(); };
             nX = Num(-100000, 100000, 0, 72);
@@ -530,15 +535,19 @@ namespace Companian
             nY.ValueChanged += delegate { if (!loading) rbFixed.Checked = true; };
             btnPick = Btn("clk_pick", null);
             btnPick.Click += delegate { StartPick(btnPick); };
+            Button btnWindowPick = Btn("clk_window_pick", null);
+            btnWindowPick.Click += delegate { rbWindow.Checked = true; StartPick(btnWindowPick); };
             lblLivePos = new Label { AutoSize = true, Margin = new Padding(0, 4, 0, 0), Tag = "muted" };
-            Group(rbCursor, rbFixed, rbSequence);
+            Group(rbCursor, rbFixed, rbWindow, rbSequence);
             page.Controls.Add(Card("clk_card_pos",
                 Row(rbCursor),
                 Row(rbFixed, new Label { Text = "X", AutoSize = true, Margin = new Padding(0, 6, 4, 0) }, nX,
                     new Label { Text = "Y", AutoSize = true, Margin = new Padding(8, 6, 4, 0) }, nY, btnPick),
+                Row(rbWindow, btnWindowPick),
                 Row(rbSequence),
                 Row(lblLivePos),
-                Muted("clk_pick_hint")));
+                Muted("clk_pick_hint"),
+                Muted("clk_window_hint")));
 
             BuildSequenceCard(page);
 
@@ -1026,7 +1035,9 @@ namespace Companian
             RepeatMode mode = rbCount.Checked ? RepeatMode.Count : rbDuration.Checked ? RepeatMode.Duration : RepeatMode.Infinite;
             int interval = IntervalMs();
             string error = null;
-            if (sequence)
+            if (!sequence && rbWindow.Checked && !Native.IsWindow(targetWindow))
+                error = "clk_window_invalid";
+            else if (sequence)
             {
                 long roundMs = 0;
                 foreach (ClickStep s in steps) roundMs += s.DelayMs;
@@ -1046,12 +1057,17 @@ namespace Companian
             }
 
             sequenceRun = sequence;
+            clickerErrorKey = null;
             ClickerOptions o = new ClickerOptions
             {
                 Steps = sequence ? steps : null,
                 UseFixedPosition = rbFixed.Checked,
+                UseWindowPosition = rbWindow.Checked && targetWindow != IntPtr.Zero,
                 X = (int)nX.Value,
                 Y = (int)nY.Value,
+                TargetWindow = targetWindow,
+                WindowOffsetX = targetOffsetX,
+                WindowOffsetY = targetOffsetY,
                 Button = (ClickButton)Math.Max(0, cbButton.SelectedIndex),
                 DoubleClick = cbClickType.SelectedIndex == 1,
                 IntervalMs = interval,
@@ -1112,6 +1128,7 @@ namespace Companian
         {
             if (pickButton != null && pickButton != source) pickButton.Text = Lang.T("clk_pick");
             pickButton = source;
+            pickingWindowTarget = source != btnPick && source != sqPick;
             pickLeft = 3;
             source.Text = Lang.F("clk_picking", pickLeft);
             pickTimer.Stop();
@@ -1138,10 +1155,33 @@ namespace Companian
                 sqY.Value = Clamp(sqY, p.Y);
                 SystemSounds.Asterisk.Play();
             }
-            else
+            else if (pickingWindowTarget)
             {
-                CaptureCursor();
+                CaptureWindowTarget(p);
             }
+            else CaptureCursor();
+        }
+
+        private void CaptureWindowTarget(Native.POINT point)
+        {
+            targetWindow = IntPtr.Zero;
+            IntPtr root = Native.GetAncestor(Native.WindowFromPoint(point), Native.GA_ROOT);
+            Native.RECT rect;
+            if (root == IntPtr.Zero || root == Handle || !Native.GetWindowRect(root, out rect))
+            {
+                clickerErrorKey = "clk_window_invalid";
+                UpdateClickerUi();
+                return;
+            }
+            targetWindow = root;
+            targetOffsetX = point.X - rect.Left;
+            targetOffsetY = point.Y - rect.Top;
+            nX.Value = Clamp(nX, targetOffsetX);
+            nY.Value = Clamp(nY, targetOffsetY);
+            rbWindow.Checked = true;
+            clickerErrorKey = null;
+            SystemSounds.Asterisk.Play();
+            UpdateClickerUi();
         }
 
         /// <summary>F8: in list mode adds the cursor position as a new step, otherwise sets the fixed position.</summary>

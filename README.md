@@ -32,7 +32,7 @@
 
 | | |
 |---|---|
-| 🖱️ **Otomatik tıklayıcı** | İmlecin olduğu yere ya da seçtiğin sabit bir konuma tıklar. Sol / sağ / orta tuş, tek veya çift tık. Tıklama aralığını saat-dakika-saniye-milisaniye olarak ayarla (saniyede kaç tık olacağı anında gösterilir). **Belirli sayıda**, **belirli süre boyunca** veya **sonsuz** tıklama. Başlamadan önce bekleme süresi. **Konum listesi:** birden fazla konumu sıraya ekle, her biri için ayrı bekleme (ms) belirle, listeyi `.json` dosyası olarak kaydet ve tekrar yükle. |
+| 🖱️ **Otomatik tıklayıcı** | İmlecin olduğu yere, sabit koordinata veya seçtiğin pencerenin içindeki bir hedefe tıklar. Pencere hedefi taşındığında konumunu takip eder. Sol / sağ / orta tuş, tek veya çift tık. Tıklama aralığını saat-dakika-saniye-milisaniye olarak ayarla. **Belirli sayıda**, **belirli süre boyunca** veya **sonsuz** tıklama. **Konum listesi:** birden fazla konumu sıraya ekle, listeyi `.json` olarak kaydet ve tekrar yükle. |
 | ⌨️ **Genel kısayollar** | **F6** her uygulamadayken tıklayıcıyı başlatır/durdurur. **F8** imleç konumunu kaydeder. Bu tuşlardan biri doluysa **Ctrl+Alt** ile otomatik yedek kısayol denenir. |
 | 📦 **Toplu kurulum yöneticisi** | Format sonrası programlarını (Chrome, VLC, WinRAR, 7-Zip, VS Code... 40 hazır program) tek tek kurmak yerine işaretle, **winget** ile sırayla kurulsun. winget'te arama yapıp istediğin paketi ekleyebilir, kendi **.exe / .msi / .msix / .appx** kurulum dosyalarını da listeye koyabilirsin. Bilinen MSI, Inno Setup ve NSIS kurulumları tanınır; diğer EXE'ler kurulum penceresini açar ve gerekirse parametrelerini girebilirsin. **"Yalnızca benim için kur"** açıkken yönetici isteyenler atlanır; kapalıyken MSI için Windows yönetici onayı isteyebilir. MSIX/APPX Windows tarafından geçerli kullanıcıya kurulur. Her programın durumu ve kayıt (log) görünür. Listeyi `.json` olarak kaydet ve tekrar kullan. |
 | ⏻ **Kapatma zamanlayıcısı** | Geri sayım ("1 saat sonra") ya da belirli bir saat ("23:30'da") sonunda **kapat, yeniden başlat, uyku, hazırda beklet, ekranı kilitle veya oturumu kapat**. Hızlı seçim düğmeleri (15 dk, 30 dk, 1 sa, 2 sa), son 1 dakikada iptal penceresi, isteğe bağlı zorla kapatma. |
@@ -65,7 +65,7 @@ Companian'ı temel alarak kendi sürümünü yayımlıyorsan, README'nde veya uy
 
 ### Kullanım ipuçları
 
-1. **Otomatik Tıklayıcı** sekmesinde konumu seç: *İmlecin bulunduğu yer* ya da *Sabit konum*. Sabit konum için **F8**'e bas veya *Konum seç (3 sn)* düğmesine tıklayıp 3 saniye içinde imleci hedefe götür.
+1. **Otomatik Tıklayıcı** sekmesinde *İmlecin bulunduğu yer*, *Sabit konum* veya *Pencere içindeki konumu izle* seçeneklerinden birini seç. Pencere hedefi için *Pencerede hedef seç* düğmesine basıp 3 saniye içinde imleci pencere içindeki noktaya getir. Pencereyi taşırsan hedef de onu takip eder; bu seçim uygulama açık olduğu sürece geçerlidir.
 2. Tıklama aralığını ve ne kadar tıklanacağını (sayı / süre / sonsuz) ayarla.
 3. **F6** ile başlat, yine **F6** ile durdur.
 
@@ -109,7 +109,7 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 | ⏻ **Shutdown timer** | After a countdown ("in 1 hour") or at a set time ("at 23:30"): **shut down, restart, sleep, hibernate, lock or sign out**. Quick picks (15 min, 30 min, 1 h, 2 h), a cancel window in the last minute, optional force-close. |
 | ☀️ **Keep awake** | Stops the PC from sleeping and the screen from turning off, indefinitely or for a number of minutes. Can nudge the mouse by 1 px every minute. |
 | 🔔 **Reminders** | One-off or repeating on-screen notifications, e.g. "take a break in 30 minutes". |
-| 🌍 **4 languages** | Choose Türkçe, English, Deutsch or Español on first launch; change it later in Settings. |
+| 🌍 **5 languages** | Choose Türkçe, English, Deutsch, Español or Français on first launch; change it later in Settings. French is translated across the main navigation, clicker and common settings; remaining text uses English. |
 | 🎨 **Dark / light theme** | Brand-matched navy and violet colors, readable contrast and the Windows 11 dark title bar. |
 | 📥 **System tray** | Keeps running in the tray when closed and can start with Windows. |
 
@@ -140,7 +140,7 @@ If you publish a version based on Companian, prominently credit **Companian by N
 
 ### Tips
 
-1. On the **Auto Clicker** page choose *Wherever the cursor is* or *Fixed position*. For a fixed position press **F8**, or click *Pick position (3 s)* and move the cursor to the target within 3 seconds.
+1. On the **Auto Clicker** page choose *Wherever the cursor is*, *Fixed position* or *Track a position inside a window*. For a fixed position press **F8** or *Pick position*. For a window target click *Pick a target in a window* and point at the target within 3 seconds. Window mode follows the selected window when it moves and is remembered for this app session.
 2. Set the interval and how long to click (count / duration / forever).
 3. Press **F6** to start and **F6** again to stop.
 

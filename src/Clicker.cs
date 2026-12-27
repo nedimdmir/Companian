@@ -12,8 +12,12 @@ namespace Companian
     internal sealed class ClickerOptions
     {
         public bool UseFixedPosition;
+        public bool UseWindowPosition;
         public int X;
         public int Y;
+        public IntPtr TargetWindow;
+        public int WindowOffsetX;
+        public int WindowOffsetY;
         public ClickButton Button;
         public bool DoubleClick;
         public int IntervalMs;
@@ -57,6 +61,7 @@ namespace Companian
         public event Action<int> Progress;
         /// <summary>Total clicks when the run ends, for any reason.</summary>
         public event Action<int> Finished;
+        public event Action Failed;
 
         public bool IsRunning
         {
@@ -115,7 +120,9 @@ namespace Companian
                     if (o.Mode == RepeatMode.Count && clicks >= o.Count) break;
                     if (o.Mode == RepeatMode.Duration && sw.ElapsedMilliseconds >= durationMs) break;
 
-                    if (ClickOnce(o)) Interlocked.Increment(ref clicks);
+                    bool failed;
+                    if (ClickOnce(o, out failed)) Interlocked.Increment(ref clicks);
+                    else if (failed) { Raise(Failed); return; }
 
                     long now = sw.ElapsedMilliseconds;
                     if (now - lastReport >= 100)
@@ -161,8 +168,10 @@ namespace Companian
 
                     ClickStep s = steps[i];
                     currentStep = i;
-                    if (ClickAt(true, s.X, s.Y, s.Button, s.DoubleClick, o.OwnWindow))
+                    bool failed;
+                    if (ClickAt(true, s.X, s.Y, s.Button, s.DoubleClick, o.OwnWindow, out failed))
                         Interlocked.Increment(ref clicks);
+                    else if (failed) { Raise(Failed); return; }
 
                     long now = sw.ElapsedMilliseconds;
                     if (now - lastReport >= 100)
@@ -179,15 +188,23 @@ namespace Companian
             }
         }
 
-        private static bool ClickOnce(ClickerOptions o)
+        private static bool ClickOnce(ClickerOptions o, out bool failed)
         {
-            return ClickAt(o.UseFixedPosition, o.X, o.Y, o.Button, o.DoubleClick, o.OwnWindow);
+            failed = false;
+            if (o.UseWindowPosition)
+            {
+                Native.RECT rect;
+                if (!Native.IsWindow(o.TargetWindow) || !Native.GetWindowRect(o.TargetWindow, out rect)) { failed = true; return false; }
+                return ClickAt(true, rect.Left + o.WindowOffsetX, rect.Top + o.WindowOffsetY,
+                    o.Button, o.DoubleClick, o.OwnWindow, out failed);
+            }
+            return ClickAt(o.UseFixedPosition, o.X, o.Y, o.Button, o.DoubleClick, o.OwnWindow, out failed);
         }
 
-        private static bool ClickAt(bool move, int x, int y, ClickButton button, bool doubleClick, IntPtr ownWindow)
+        private static bool ClickAt(bool move, int x, int y, ClickButton button, bool doubleClick, IntPtr ownWindow, out bool failed)
         {
-            if (move)
-                Native.SetCursorPos(x, y);
+            failed = false;
+            if (move && !Native.SetCursorPos(x, y)) { failed = true; return false; }
 
             if (ownWindow != IntPtr.Zero)
             {
@@ -210,10 +227,8 @@ namespace Companian
                     down = Native.MOUSEEVENTF_LEFTDOWN; up = Native.MOUSEEVENTF_LEFTUP; break;
             }
 
-            if (doubleClick)
-                Native.SendMouse(down, up, down, up);
-            else
-                Native.SendMouse(down, up);
+            bool sent = doubleClick ? Native.SendMouse(down, up, down, up) : Native.SendMouse(down, up);
+            if (!sent) { failed = true; return false; }
             return true;
         }
 
@@ -232,6 +247,11 @@ namespace Companian
         private static void Raise(Action<int> handler, int value)
         {
             if (handler != null) handler(value);
+        }
+
+        private static void Raise(Action handler)
+        {
+            if (handler != null) handler();
         }
     }
 }
