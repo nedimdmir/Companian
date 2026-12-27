@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.2 — 2026-12-27
+
+- Clarify that choosing a local installer queues it; users then start the selected install batch.
+- Open interactive EXE installers visibly while keeping them at current-user permissions in no-admin mode.
+- Explain that applications such as DaVinci Resolve, which require machine-wide administrator access, cannot be installed in no-admin mode.
+- Improve retry feedback and avoid adding a non-standard `/CURRENTUSER` switch to NSIS installers.
+
 ## 1.5.1 — 2026-11-30
 
 - Fix a crash on startup (`ArgumentOutOfRangeException` in `LoadSettings`): drop-down lists are now

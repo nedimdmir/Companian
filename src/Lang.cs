@@ -206,7 +206,7 @@ namespace Companian
                 "Du kannst ein Ergebnis auch doppelklicken. Kennst du die ID (z. B. Google.Chrome), tippe sie ein und füge sie direkt hinzu.",
                 "También puedes hacer doble clic en un resultado. Si conoces el ID (p. ej. Google.Chrome), escríbelo y añádelo directamente.");
             A("su_add_file", "Kurulum dosyası seç ve listeye ekle...", "Choose installer files and add to list...",
-                "Installationsdateien hinzufügen...", "Añadir instaladores...");
+                "Installationsdateien auswählen und zur Liste hinzufügen...", "Elegir instaladores y añadir a la lista...");
             A("su_add_file_title", "Kurulum dosyalarını seç", "Choose setup files", "Setup-Dateien auswählen", "Elegir instaladores");
             A("su_args", "Parametreler:", "Arguments:", "Parameter:", "Parámetros:");
             A("su_args_apply", "Uygula", "Apply", "Übernehmen", "Aplicar");

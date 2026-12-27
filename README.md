@@ -83,6 +83,8 @@ Windows güvenlik kuralı gereği, normal haklarla çalışan bir program **yön
 
 winget, Windows 10 (1809+) ve 11'de *Uygulama Yükleyicisi* ile birlikte gelir. Bulunamazsa Companian Microsoft Store sayfasını açmayı önerir.
 
+Kurulum dosyası seçmek onu listeye ekler; ardından **Seçilenleri kur** düğmesine bas. **Yalnızca benim için kur** modu yönetici yetkisi eklemez. DaVinci Resolve gibi sistem geneline kurulan uygulamalar için yönetici onayı gerekir.
+
 ### Kaynaktan derleme
 
 Visual Studio veya .NET SDK gerekmez; Windows ile gelen C# derleyicisi kullanılır:
@@ -155,6 +157,8 @@ Windows does not let a normal-rights program send clicks to windows that run **a
 4. Before reinstalling Windows, *Save list (.json)* to another drive or a USB stick; on the new system open Companian, *Load list* and install everything in one click.
 
 winget ships with *App Installer* on Windows 10 (1809+) and 11. If it is missing, Companian offers to open its Microsoft Store page.
+
+Choosing an installer file adds it to the list; press **Install selected** to start. **Install for me only** does not grant administrator rights. System-wide apps such as DaVinci Resolve require administrator approval.
 
 ### Building from source
 
