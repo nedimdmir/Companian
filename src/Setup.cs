@@ -134,7 +134,7 @@ namespace Companian
             if (kind == "inno")
                 return "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-" + (userOnly ? " /CURRENTUSER" : "");
             if (kind == "nsis")
-                return "/S" + (userOnly ? " /CURRENTUSER" : "");
+                return "/S";
             return "";
         }
 
@@ -570,6 +570,29 @@ namespace Companian
                     return;
                 }
             }
+            else if (userOnly && ext == ".exe" && !silent)
+            {
+                // An interactive EXE needs a real desktop window. Do not redirect its
+                // standard output or start it hidden; keep the no-elevation compatibility
+                // flag while allowing the installer UI to be visible to the user.
+                ProcessStartInfo psi = new ProcessStartInfo(exe, args)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = false,
+                    WorkingDirectory = Path.GetDirectoryName(it.FilePath)
+                };
+                psi.EnvironmentVariables["__COMPAT_LAYER"] = "RunAsInvoker";
+                Write("  ! Running installer with current user rights; UAC will not be requested.");
+                using (Process p = Process.Start(psi))
+                {
+                    if (!WaitInterruptible(p, -1))
+                    {
+                        Set(it, SetupStatus.TimedOut, null);
+                        return;
+                    }
+                    code = p.ExitCode;
+                }
+            }
             else if (userOnly || ext != ".exe")
             {
                 ProcessStartInfo psi = Hidden(exe, args);
@@ -620,7 +643,10 @@ namespace Companian
                 case MsiNeedsAdmin: status = SetupStatus.NeedsAdmin; break;
                 default: status = SetupStatus.Failed; break;
             }
-            Set(it, status, status == SetupStatus.Failed ? Hex(code) : null);
+            string detail = null;
+            if (status == SetupStatus.Failed)
+                detail = userOnly && it.IsFile ? Lang.F("su_failed_user", Hex(code)) : Hex(code);
+            Set(it, status, detail);
         }
 
         /// <summary>Runs a process, streaming its output to the log. Returns the exit code, or int.MinValue on timeout.</summary>

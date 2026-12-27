@@ -1613,6 +1613,9 @@ namespace Companian
             int i = setupItems.IndexOf(it);
             if (i < 0 || i >= lvSetup.Items.Count) return;
             lvSetup.Items[i].SubItems[2].Text = SetupStatusText(it);
+            lvSetup.Items[i].ToolTipText = it.IsFile
+                ? it.FilePath + "  " + (it.Args ?? "") + (string.IsNullOrEmpty(it.Detail) ? "" : Environment.NewLine + it.Detail)
+                : it.WingetId + (string.IsNullOrEmpty(it.Detail) ? "" : Environment.NewLine + it.Detail);
             if (it.Status == SetupStatus.Running) lvSetup.EnsureVisible(i);
         }
 
@@ -1857,10 +1860,28 @@ namespace Companian
                 d.Multiselect = true;
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 Cursor = Cursors.WaitCursor;
-                foreach (string path in d.FileNames)
-                    AddSetupItem(SetupCatalog.FromFile(path, chkUserOnly.Checked));
-                Cursor = Cursors.Default;
-                OnSetupSelected();
+                try
+                {
+                    List<SetupItem> selectedFiles = new List<SetupItem>();
+                    foreach (string path in d.FileNames)
+                        selectedFiles.Add(SetupCatalog.FromFile(path, chkUserOnly.Checked));
+                    SetupList.Merge(setupItems, selectedFiles);
+                    RefreshSetupList();
+
+                    int last = setupItems.FindIndex(delegate(SetupItem it)
+                    {
+                        return it.IsFile && string.Equals(it.FilePath, d.FileNames[d.FileNames.Length - 1], StringComparison.OrdinalIgnoreCase);
+                    });
+                    if (last >= 0)
+                    {
+                        lvSetup.SelectedIndices.Clear();
+                        lvSetup.Items[last].Selected = true;
+                        lvSetup.EnsureVisible(last);
+                    }
+                    OnSetupSelected();
+                    lblSetupStatus.Text = Lang.F("su_files_queued", d.FileNames.Length);
+                }
+                finally { Cursor = Cursors.Default; }
             }
         }
 
