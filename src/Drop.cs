@@ -376,6 +376,7 @@ namespace Companian
         private const int BufferSize = 64 * 1024;
         private const int MaxConcurrentClients = 16;
         private const int MaxHeaders = 64;
+        private const int MaxFilesPerSession = 200;
         private const int MaxPinAttempts = 5;
         private const long MaxSingleFileBytes = 4L * 1024L * 1024L * 1024L;
         private const long SizeAllowanceBytes = 64L * 1024L;
@@ -486,10 +487,14 @@ namespace Companian
         public void UpdateConfig(DropConfig newConfig)
         {
             if (newConfig == null) return;
+            bool startLan = false;
+            bool stopLan = false;
             lock (stateLock)
             {
                 string prevPin = config.Pin ?? "";
                 string nextPin = (newConfig.Pin ?? "").Trim();
+                bool prevLan = config.EnableLanDiscovery;
+                bool nextLan = newConfig.EnableLanDiscovery;
                 config = new DropConfig
                 {
                     DeviceName = string.IsNullOrWhiteSpace(newConfig.DeviceName) ? Environment.MachineName : newConfig.DeviceName.Trim(),
@@ -497,12 +502,16 @@ namespace Companian
                     Approval = newConfig.Approval,
                     Pin = nextPin,
                     SaveDir = string.IsNullOrWhiteSpace(newConfig.SaveDir) ? DropUtil.DefaultDownloadDir() : newConfig.SaveDir.Trim(),
-                    EnableLanDiscovery = newConfig.EnableLanDiscovery,
+                    EnableLanDiscovery = nextLan,
                     Contacts = new List<DropContact>(newConfig.Contacts ?? new List<DropContact>())
                 };
                 if (!DropUtil.FixedTimeEquals(prevPin, nextPin))
                     webAuths.Clear();
+                if (running && !prevLan && nextLan) startLan = true;
+                else if (running && prevLan && !nextLan) stopLan = true;
             }
+            if (startLan) { StartMulticast(); Announce(); }
+            else if (stopLan) StopMulticast();
         }
 
         public DropConfig GetConfigSnapshot()
@@ -590,12 +599,17 @@ namespace Companian
             {
                 if (string.IsNullOrEmpty(accessKey)) accessKey = DropUtil.RandomHex(16);
             }
+            DropConfig cfg = GetConfigSnapshot();
+            DropUtil.CleanupStalePartFiles(cfg.SaveDir);
             running = true;
             acceptThread = new Thread(AcceptLoop) { IsBackground = true, Name = "Companian Drop Accept" };
             acceptThread.Start();
 
-            StartMulticast();
-            Announce();
+            if (cfg.EnableLanDiscovery)
+            {
+                StartMulticast();
+                Announce();
+            }
         }
 
         public void Stop()
@@ -603,8 +617,7 @@ namespace Companian
             running = false;
             try { if (listener != null) listener.Stop(); } catch { }
             listener = null;
-            try { if (multicastClient != null) multicastClient.Close(); } catch { }
-            multicastClient = null;
+            StopMulticast();
             lock (stateLock)
             {
                 foreach (UploadSession s in sessions.Values) s.Cancelled = true;
@@ -613,6 +626,12 @@ namespace Companian
                 webAuths.Clear();
                 registerCooldown.Clear();
             }
+        }
+
+        private void StopMulticast()
+        {
+            try { if (multicastClient != null) multicastClient.Close(); } catch { }
+            multicastClient = null;
         }
 
         public void Dispose()
@@ -844,8 +863,7 @@ namespace Companian
                         ProcessHttpRequest(stream, remoteIp);
                         stream.Flush();
                     }
-                    try { client.Client.Shutdown(SocketShutdown.Send); } catch { }
-                    try { client.ReceiveTimeout = 250; byte[] d = new byte[1024]; while (net.Read(d, 0, d.Length) > 0) { } } catch { }
+                    try { if (client.Connected) client.Client.Shutdown(SocketShutdown.Send); } catch { }
                 }
                 catch (Exception) { }
             }
@@ -1221,6 +1239,7 @@ namespace Companian
             IDictionary<string, object> info = DropUtil.Obj(root, "info");
             IDictionary<string, object> filesObj = DropUtil.Obj(root, "files");
             if (filesObj == null || filesObj.Count == 0) { WriteJson(stream, 400, "Bad Request", "{\"message\":\"no files\"}"); return; }
+            if (filesObj.Count > MaxFilesPerSession) { WriteJson(stream, 400, "Bad Request", "{\"message\":\"too many files\"}"); return; }
 
             string senderName = info != null ? (DropUtil.Str(info, "alias") ?? remoteIp) : remoteIp;
             string senderModel = info != null ? (DropUtil.Str(info, "deviceModel") ?? "") : "";
@@ -1337,13 +1356,14 @@ namespace Companian
             catch (Exception) { WriteJson(stream, 400, "Bad Request", "{\"message\":\"invalid json\"}"); return; }
             if (root == null) { WriteJson(stream, 400, "Bad Request", "{\"message\":\"invalid json\"}"); return; }
 
+            string authSender = GetWebAuthSender(cookies, remoteIp);
             string senderName = DropUtil.Str(root, "senderName");
-            if (string.IsNullOrWhiteSpace(senderName)) senderName = GetWebAuthSender(cookies, remoteIp) ?? remoteIp;
+            if (string.IsNullOrWhiteSpace(senderName)) senderName = authSender ?? remoteIp;
             string pin = DropUtil.Str(root, "pin");
             if (string.IsNullOrEmpty(pin)) pin = DropUtil.GetHeader(headers, "X-Drop-Pin");
             if (string.IsNullOrEmpty(pin)) pin = DropUtil.Get(qs, "pin");
 
-            if (!VerifyPin(stream, cfg, pin, senderName, remoteIp)) return;
+            if (authSender == null && !VerifyPin(stream, cfg, pin, senderName, remoteIp)) return;
 
             bool trusted = IsTrustedWebName(cfg, senderName);
             if (cfg.Visibility == DropVisibility.ContactsOnly && !trusted)
@@ -1354,7 +1374,7 @@ namespace Companian
             }
 
             IList files = root.ContainsKey("files") ? root["files"] as IList : null;
-            if (files == null || files.Count == 0 || files.Count > 200)
+            if (files == null || files.Count == 0 || files.Count > MaxFilesPerSession)
             {
                 WriteJson(stream, 400, "Bad Request", "{\"message\":\"no files\"}");
                 return;
@@ -1439,13 +1459,14 @@ namespace Companian
                 return;
             }
 
+            string authSender = GetWebAuthSender(cookies, remoteIp);
             string senderName = DropUtil.Str(root, "senderName");
-            if (string.IsNullOrWhiteSpace(senderName)) senderName = GetWebAuthSender(cookies, remoteIp) ?? remoteIp;
+            if (string.IsNullOrWhiteSpace(senderName)) senderName = authSender ?? remoteIp;
             string pin = DropUtil.Str(root, "pin");
             if (string.IsNullOrEmpty(pin)) pin = DropUtil.GetHeader(headers, "X-Drop-Pin");
             if (string.IsNullOrEmpty(pin)) pin = DropUtil.Get(qs, "pin");
 
-            if (!VerifyPin(stream, cfg, pin, senderName, remoteIp)) return;
+            if (authSender == null && !VerifyPin(stream, cfg, pin, senderName, remoteIp)) return;
 
             bool trusted = IsTrustedWebName(cfg, senderName);
             if (cfg.Visibility == DropVisibility.ContactsOnly && !trusted)
@@ -1572,10 +1593,12 @@ namespace Companian
                 return;
             }
 
-            // Always use the sanitized filename approved during prepare.
+            // Always use the sanitized filename approved during prepare, and reserve .part atomically.
             string safeName = entry.FileName;
-            string targetPath = DropUtil.UniquePath(saveDir, safeName);
-            string tempPath = targetPath + ".part";
+            string targetPath;
+            string tempPath;
+            lock (stateLock)
+                DropUtil.ReserveUniquePaths(saveDir, safeName, out targetPath, out tempPath);
             long progressTotal = entry.ExpectedSize > 0 ? entry.ExpectedSize : contentLength;
 
             long written = 0;
@@ -1746,8 +1769,21 @@ namespace Companian
         {
             if (peer == null) throw new ArgumentNullException("peer");
             if (string.IsNullOrEmpty(text)) return;
+            try
+            {
+                SendTextWithProtocol(peer, peer.Protocol, text, pin);
+            }
+            catch (WebException)
+            {
+                if (!peer.AllowHttpFallback || !string.Equals(peer.Protocol, "https", StringComparison.OrdinalIgnoreCase))
+                    throw;
+                SendTextWithProtocol(peer, "http", text, pin);
+            }
+        }
+
+        private void SendTextWithProtocol(DropPeer peer, string proto, string text, string pin)
+        {
             DropConfig cfg = GetConfigSnapshot();
-            string proto = peer.Protocol;
             string url = proto + "://" + peer.Ip + ":" + peer.Port + "/api/localsend/v2/prepare-upload" +
                          (string.IsNullOrEmpty(pin) ? "" : "?pin=" + Uri.EscapeDataString(pin));
             byte[] textBytes = Encoding.UTF8.GetBytes(text);
@@ -2074,34 +2110,41 @@ namespace Companian
                 "<button class='btn sec' onclick='sendText()'>" + lblSendText + "</button>" +
                 "<div class='status' id='txtst'></div></div>" +
                 "<script>" +
+                "var dropKey=(new URLSearchParams(location.search)).get('k')||'';" +
+                "function kh(o){o=o||{};if(dropKey)o['X-Drop-Key']=dropKey;return o}" +
+                "function kq(u){return dropKey?(u+(u.indexOf('?')>=0?'&':'?')+'k='+encodeURIComponent(dropKey)):u}" +
                 "function fmt(b){if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1)+' KB';return (b/1048576).toFixed(1)+' MB'}" +
                 "function setSt(id,t,c){var e=document.getElementById(id);e.textContent=t;e.style.color=c||'#94a3b8'}" +
                 "function nm(){return document.getElementById('sender').value.trim()||'Phone'}" +
-                "async function unlock(){try{var r=await fetch('/web/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senderName:nm(),pin:document.getElementById('pin').value.trim()})});" +
+                "async function unlock(){try{var r=await fetch('/web/auth',{method:'POST',headers:kh({'Content-Type':'application/json'}),body:JSON.stringify({senderName:nm(),pin:document.getElementById('pin').value.trim()})});" +
                 "if(!r.ok){setSt('authst','Error ('+r.status+')','#fb7185');return;}setSt('authst','OK','#34d399');await loadFiles();await loadText();}catch(e){setSt('authst','Network error','#fb7185');}}" +
-                "async function loadFiles(){try{var r=await fetch('/web/files?name='+encodeURIComponent(nm()));var box=document.getElementById('flist');var z=document.getElementById('zipbtn');" +
+                "async function loadFiles(){try{var r=await fetch('/web/files?name='+encodeURIComponent(nm()),{headers:kh()});var box=document.getElementById('flist');var z=document.getElementById('zipbtn');" +
                 "if(!r.ok){box.innerHTML='<div class=\"fsize\">Locked ('+r.status+')</div>';z.style.display='none';return;}" +
                 "var arr=await r.json();if(!arr.length){box.innerHTML='<div class=\"fsize\">—</div>';z.style.display='none';return;}" +
-                "z.style.display='block';box.innerHTML='';arr.forEach(function(f){var d=document.createElement('div');d.className='item';" +
+                "z.href=kq('/web/download-all.zip');z.style.display='block';box.innerHTML='';arr.forEach(function(f){var d=document.createElement('div');d.className='item';" +
                 "var l=document.createElement('div');var fn=document.createElement('div');fn.className='fname';fn.textContent=f.name;" +
                 "var fs=document.createElement('div');fs.className='fsize';fs.textContent=fmt(f.size);l.appendChild(fn);l.appendChild(fs);" +
-                "var a=document.createElement('a');a.className='dl';a.textContent='↓';a.href='/web/download/'+encodeURIComponent(f.id);" +
+                "var a=document.createElement('a');a.className='dl';a.textContent='↓';a.href=kq('/web/download/'+encodeURIComponent(f.id));" +
                 "d.appendChild(l);d.appendChild(a);box.appendChild(d);});}catch(e){}}" +
-                "async function loadText(){try{var r=await fetch('/web/text?name='+encodeURIComponent(nm()));if(!r.ok)return;var d=await r.json();" +
+                "async function loadText(){try{var r=await fetch('/web/text?name='+encodeURIComponent(nm()),{headers:kh()});if(!r.ok)return;var d=await r.json();" +
                 "var el=document.getElementById('sharedtxt');var cb=document.getElementById('copybtn');el.textContent=d.text||'';cb.style.display=d.text?'block':'none';}catch(e){}}" +
-                "function copyShared(){var t=document.getElementById('sharedtxt').textContent;if(navigator.clipboard)navigator.clipboard.writeText(t);}" +
-                "async function sendText(){var t=document.getElementById('msgbox').value;if(!t.trim())return;try{var r=await fetch('/web/text',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senderName:nm(),pin:document.getElementById('pin').value.trim(),text:t})});" +
+                "function copyShared(){var t=document.getElementById('sharedtxt').textContent;if(!t)return;" +
+                "var done=function(){setSt('txtst','Copied!','#34d399');setTimeout(function(){setSt('txtst','')},1500);};" +
+                "var fallback=function(){try{var ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.left='-9999px';document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,t.length);var ok=document.execCommand('copy');document.body.removeChild(ta);if(ok)done();else setSt('txtst','Copy failed','#fb7185');}catch(e){setSt('txtst','Copy failed','#fb7185');}};" +
+                "if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,fallback);}else{fallback();}}" +
+                "async function sendText(){var t=document.getElementById('msgbox').value;if(!t.trim())return;try{var r=await fetch('/web/text',{method:'POST',headers:kh({'Content-Type':'application/json'}),body:JSON.stringify({senderName:nm(),pin:document.getElementById('pin').value.trim(),text:t})});" +
                 "if(!r.ok){setSt('txtst','Error ('+r.status+')','#fb7185');return;}document.getElementById('msgbox').value='';setSt('txtst','Sent!','#34d399');}catch(e){setSt('txtst','Network error','#fb7185');}}" +
                 "document.getElementById('picker').addEventListener('change',async function(ev){" +
                 "var files=Array.from(ev.target.files);if(!files.length)return;var bar=document.getElementById('bar');var fill=document.getElementById('fill');" +
                 "try{setSt('st','...','#fbbf24');" +
-                "var pr=await fetch('/web/prepare',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({senderName:nm(),pin:document.getElementById('pin').value.trim(),files:files.map(function(f){return {name:f.name,size:f.size}})})});" +
+                "var pr=await fetch('/web/prepare',{method:'POST',headers:kh({'Content-Type':'application/json'}),body:JSON.stringify({senderName:nm(),pin:document.getElementById('pin').value.trim(),files:files.map(function(f){return {name:f.name,size:f.size}})})});" +
                 "if(!pr.ok){setSt('st','Rejected ('+pr.status+')','#fb7185');return;}" +
                 "var sess=await pr.json();bar.style.display='block';" +
                 "for(var i=0;i<files.length;i++){var f=files[i];var fid='f'+(i+1);var tok=sess.files[fid];fill.style.width='0%';" +
                 "setSt('st',(i+1)+'/'+files.length+': '+f.name,'#a5b4fc');" +
                 "await new Promise(function(res,rej){var x=new XMLHttpRequest();" +
                 "x.open('POST','/web/upload?sessionId='+encodeURIComponent(sess.sessionId)+'&fileId='+encodeURIComponent(fid)+'&token='+encodeURIComponent(tok));" +
+                "if(dropKey)x.setRequestHeader('X-Drop-Key',dropKey);" +
                 "x.upload.onprogress=function(e){if(e.lengthComputable)fill.style.width=Math.round(e.loaded*100/e.total)+'%'};" +
                 "x.onload=function(){if(x.status>=200&&x.status<300)res();else rej(x.status)};x.onerror=function(){rej('network')};x.send(f);});}" +
                 "fill.style.width='100%';setSt('st','OK ('+files.length+')','#34d399');}" +
@@ -2157,6 +2200,52 @@ namespace Companian
             foreach (char ch in name)
                 sb.Append(ch >= 32 && ch <= 126 && ch != '"' && ch != '\\' ? ch : '_');
             return sb.ToString();
+        }
+
+        public static void ReserveUniquePaths(string dir, string fileName, out string targetPath, out string tempPath)
+        {
+            string stem = Path.GetFileNameWithoutExtension(fileName);
+            string ext = Path.GetExtension(fileName);
+            for (int i = 0; i < 10000; i++)
+            {
+                string candidate = i == 0
+                    ? Path.Combine(dir, fileName)
+                    : Path.Combine(dir, stem + " (" + i.ToString(CultureInfo.InvariantCulture) + ")" + ext);
+                string part = candidate + ".part";
+                if (File.Exists(candidate) || File.Exists(part)) continue;
+                try
+                {
+                    using (new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+                    targetPath = candidate;
+                    tempPath = part;
+                    return;
+                }
+                catch (IOException) { }
+            }
+            string fallback = Path.Combine(dir, Guid.NewGuid().ToString("N") + ext);
+            string fallbackPart = fallback + ".part";
+            using (new FileStream(fallbackPart, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { }
+            targetPath = fallback;
+            tempPath = fallbackPart;
+        }
+
+        public static void CleanupStalePartFiles(string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return;
+                DateTime cutoff = DateTime.UtcNow.AddHours(-24);
+                foreach (string path in Directory.GetFiles(dir, "*.part"))
+                {
+                    try
+                    {
+                        if (File.GetLastWriteTimeUtc(path) < cutoff)
+                            File.Delete(path);
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
         }
 
         public static string UniquePath(string dir, string fileName)

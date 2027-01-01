@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.8.2 — 2027-01-01
+
+- Fix crash (`ArgumentException`) when switching dark/light theme while a reminder `ToastForm` or shutdown `WarningForm` is open.
+- Fix Web Drop "Copy" button on mobile HTTP (add `<textarea>` + `execCommand('copy')` fallback when `navigator.clipboard` is unavailable).
+- Fix Web Drop inside restricted mobile QR webviews that block cookies by sending `X-Drop-Key` on API/upload requests and `?k=` on download links.
+- Accept the `companian_auth` session cookie on `POST /web/prepare` and `POST /web/text` so users do not have to re-enter the PIN after refreshing the page.
+- Remove the 250 ms blocking read loop at the end of `DropServer.HandleClient` to free client slots immediately.
+- Enforce `MaxFilesPerSession` (200) on LocalSend v2 `prepare-upload` requests.
+- Only bind the UDP multicast discovery socket when `EnableLanDiscovery` is enabled, and start/stop it dynamically when toggled.
+- Atomically reserve `.part` filenames on upload to avoid concurrent filename collisions, and clean up stale `.part` files older than 24 hours on server start.
+- Add HTTP fallback for `DropServer.SendText` to match `SendFiles` on manual IP peers.
+- Fix sidebar list initial height so menu items never overlap the footer label.
+- Update clicker button, tray menu, status, hints, and settings hotkey labels dynamically when custom hotkeys are chosen.
+- Preserve Drop server startup errors and early log entries when the AirDrop page has not been opened yet (show `ERROR` badge instead of getting stuck on `STARTING`).
+- Fix `ManualResetEvent` disposal race/leak in `PromptIncomingTransfer` and show the incoming transfer dialog cleanly when the main window is hidden in the tray.
+- Prevent duplicate manual trusted contacts, disable click-position controls in keyboard mode, remember the last `.json` folder in sequence Open/Save dialogs, and unify the single-instance mutex between normal and elevated launches.
+
 ## 1.8.1 — 2027-01-01
 
 - Fix a startup crash (`ArgumentOutOfRangeException`) caused by `Load*Settings()` setting `ComboBox.SelectedIndex` before `EnsurePageBuilt()` populated ComboBox items.

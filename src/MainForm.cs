@@ -122,6 +122,8 @@ namespace Companian
         private readonly List<PropCols> propLists = new List<PropCols>();
         private readonly List<string> failedHotkeys = new List<string>();
         private readonly List<Reminder> reminders = new List<Reminder>();
+        private readonly List<ToastForm> openToasts = new List<ToastForm>();
+        private readonly List<string> pendingDropLogs = new List<string>();
         private readonly Icon appIcon;
 
         private Theme theme;
@@ -237,6 +239,7 @@ namespace Companian
         private bool hotspotBusy;
         private bool dropSending;
         private string lastReceivedText = "";
+        private string dropStartError;
 
         // Settings
         private ComboBox cbLang, cbTheme, cbHkStart, cbHkCapture;
@@ -634,8 +637,8 @@ namespace Companian
             SmoothFlowPanel list = new SmoothFlowPanel
             {
                 FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true,
-                Location = new Point(0, 84), Size = new Size(235, nav.Height - 122),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                Location = new Point(0, 84), Size = new Size(235, Math.Max(0, nav.Height - 122)),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
                 Tag = "nav"
             };
             for (int i = 0; i < NavKeys.Length; i++)
@@ -652,7 +655,11 @@ namespace Companian
                 Font = Fonts.Small, AutoSize = true, Tag = "muted",
                 Anchor = AnchorStyles.Left | AnchorStyles.Bottom, Location = new Point(20, nav.Height - 30)
             }, "nav_footer");
-            nav.Resize += delegate { lblNavFooter.Top = nav.Height - 30; };
+            nav.Resize += delegate
+            {
+                list.Size = new Size(Math.Max(0, nav.Width - 1), Math.Max(0, nav.Height - 122));
+                lblNavFooter.Top = nav.Height - 30;
+            };
 
             nav.Controls.AddRange(new Control[] { logo, brand, version, list, lblNavFooter });
             Controls.Add(content);
@@ -1175,6 +1182,11 @@ namespace Companian
                 Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = false,
                 Size = new Size(640, 120), Margin = new Padding(0, 2, 0, 2), BorderStyle = BorderStyle.FixedSingle, Font = Fonts.Mono
             };
+            if (pendingDropLogs.Count > 0)
+            {
+                txtDropLog.AppendText(string.Join("\r\n", pendingDropLogs.ToArray()) + "\r\n");
+                pendingDropLogs.Clear();
+            }
             Button btnClearDropLog = SmallBtn("seq_clear"); btnClearDropLog.Click += delegate { txtDropLog.Clear(); };
             page.Controls.Add(Card("dr_card_activity", txtDropLog, Row(btnClearDropLog)));
         }
@@ -1256,7 +1268,33 @@ namespace Companian
             if (trayClicker != null)
             {
                 bool active = clickerState == ClickerState.Waiting || clickerState == ClickerState.Running;
-                trayClicker.Text = Lang.T(active ? "clk_stop" : "clk_start");
+                trayClicker.Text = FormatHotkeyText(active ? "clk_stop" : "clk_start", Lang.T(active ? "clk_stop" : "clk_start"));
+            }
+        }
+
+        private string FormatHotkeyText(string key, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            if (key == "clk_start" || key == "clk_stop" || key == "clk_idle" || key == "clk_pick_hint" ||
+                key == "seq_hint" || key == "seq_info_empty" || key == "seq_empty" || key == "st_hotkeys")
+            {
+                return text.Replace("F6", StartHkNames[hkStartIdx]).Replace("F8", CapHkNames[hkCapIdx]);
+            }
+            return text;
+        }
+
+        private void UpdateHotkeyLabels()
+        {
+            foreach (KeyValuePair<Control, string> kv in texts)
+            {
+                if (kv.Value == "clk_pick_hint" || kv.Value == "seq_hint" || kv.Value == "st_hotkeys")
+                    kv.Key.Text = FormatHotkeyText(kv.Value, Lang.T(kv.Value));
+            }
+            ApplyShellTexts();
+            if (pageBuilt[PageClicker])
+            {
+                RefreshSequenceList(-1);
+                UpdateClickerUi();
             }
         }
 
@@ -1264,7 +1302,7 @@ namespace Companian
         {
             foreach (KeyValuePair<Control, string> kv in texts)
                 if (pages[pageIndex] != null && IsDescendantOf(kv.Key, pages[pageIndex]))
-                    kv.Key.Text = Lang.T(kv.Value);
+                    kv.Key.Text = FormatHotkeyText(kv.Value, Lang.T(kv.Value));
 
             if (pageIndex == PageClicker)
             {
@@ -1355,6 +1393,9 @@ namespace Companian
             if (pageBuilt[PageAwake]) UpdateAwakeView();
             if (pageBuilt[PageShutdown]) UpdateShutdownView();
             if (pageBuilt[PageDrop]) { UpdateDropStatusUi(); UpdateHotspotUi(); }
+            if (warnForm != null && !warnForm.IsDisposed) warnForm.ApplyTheme(theme);
+            foreach (ToastForm toast in openToasts.ToArray())
+                if (!toast.IsDisposed) toast.ApplyTheme(theme);
             ResumeLayout(true);
             if (old != null) old.Dispose();
             settings.Set("theme", dark ? "dark" : "light");
@@ -1368,9 +1409,17 @@ namespace Companian
         {
             if (cbInputMode == null) return;
             bool keyMode = cbInputMode.SelectedIndex == 1;
+            bool disablePos = keyMode && (rbSequence == null || !rbSequence.Checked);
             cbKey.Enabled = keyMode;
             cbButton.Enabled = !keyMode;
             cbClickType.Enabled = !keyMode;
+            if (rbCursor != null) rbCursor.Enabled = !disablePos;
+            if (rbFixed != null) rbFixed.Enabled = !disablePos;
+            if (rbWindow != null) rbWindow.Enabled = !disablePos;
+            if (nX != null) nX.Enabled = !disablePos;
+            if (nY != null) nY.Enabled = !disablePos;
+            if (btnPick != null) btnPick.Enabled = !disablePos;
+            if (btnWindowPick != null) btnWindowPick.Enabled = !disablePos;
         }
 
         private int IntervalMs()
@@ -1453,11 +1502,13 @@ namespace Companian
             if (trayClicker != null)
             {
                 bool active0 = clickerState == ClickerState.Waiting || clickerState == ClickerState.Running;
-                trayClicker.Text = Lang.T(active0 ? "clk_stop" : "clk_start");
+                string key0 = active0 ? "clk_stop" : "clk_start";
+                trayClicker.Text = FormatHotkeyText(key0, Lang.T(key0));
             }
             if (btnClicker == null) return;
             bool active = clickerState == ClickerState.Waiting || clickerState == ClickerState.Running;
-            btnClicker.Text = Lang.T(active ? "clk_stop" : "clk_start");
+            string btnKey = active ? "clk_stop" : "clk_start";
+            btnClicker.Text = FormatHotkeyText(btnKey, Lang.T(btnKey));
             btnClicker.Tag = active ? "danger" : "accent";
             Repaint(btnClicker);
 
@@ -1479,9 +1530,9 @@ namespace Companian
                     break;
                 case ClickerState.Done: status = Lang.F("clk_done", clickerValue.ToString("N0", CultureInfo.CurrentCulture)); break;
                 default:
-                    if (clickerErrorKey != null) status = Lang.T(clickerErrorKey);
+                    if (clickerErrorKey != null) status = FormatHotkeyText(clickerErrorKey, Lang.T(clickerErrorKey));
                     else if (failedHotkeys.Count > 0) status = Lang.F("clk_hotkey_fail", string.Join(", ", failedHotkeys.ToArray()));
-                    else status = Lang.T("clk_idle");
+                    else status = FormatHotkeyText("clk_idle", Lang.T("clk_idle"));
                     break;
             }
             lblClickerStatus.Text = status;
@@ -1548,6 +1599,7 @@ namespace Companian
             bool seq = rbSequence.Checked;
             cardSeq.Visible = seq; cardClick.Visible = !seq;
             rbCount.Text = Lang.T(seq ? "seq_rep_rounds" : "clk_rep_count");
+            UpdateInputModeUi();
         }
 
         private ClickStep StepFromEditor()
@@ -1571,7 +1623,7 @@ namespace Companian
             }
             if (select >= 0 && select < steps.Count) SelectStepRow(select);
             lvSeq.EndUpdate();
-            string info = steps.Count == 0 ? Lang.T("seq_info_empty") : Lang.F("seq_info", steps.Count, FormatDuration(roundMs));
+            string info = steps.Count == 0 ? FormatHotkeyText("seq_info_empty", Lang.T("seq_info_empty")) : Lang.F("seq_info", steps.Count, FormatDuration(roundMs));
             if (seqFile != null) info += " · " + Path.GetFileName(seqFile);
             lblSeqInfo.Text = info;
         }
@@ -1616,9 +1668,11 @@ namespace Companian
 
         private void SaveSequenceFile()
         {
-            if (steps.Count == 0) { MessageBox.Show(this, Lang.T("seq_empty"), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            if (steps.Count == 0) { MessageBox.Show(this, FormatHotkeyText("seq_empty", Lang.T("seq_empty")), AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            string initDir = !string.IsNullOrEmpty(seqFile) ? Path.GetDirectoryName(seqFile) : null;
             using (SaveFileDialog d = new SaveFileDialog { Title = Lang.T("seq_save_title"), Filter = SeqFilter, DefaultExt = "json", AddExtension = true, FileName = seqFile != null ? Path.GetFileName(seqFile) : "clicks.json" })
             {
+                if (!string.IsNullOrEmpty(initDir) && Directory.Exists(initDir)) d.InitialDirectory = initDir;
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 try { Sequence.SaveFile(d.FileName, steps); } catch (Exception ex) { ShowError(ex); return; }
                 seqFile = d.FileName; RefreshSequenceList(-1);
@@ -1627,8 +1681,10 @@ namespace Companian
 
         private void LoadSequenceFile()
         {
+            string initDir = !string.IsNullOrEmpty(seqFile) ? Path.GetDirectoryName(seqFile) : null;
             using (OpenFileDialog d = new OpenFileDialog { Title = Lang.T("seq_load_title"), Filter = SeqFilter })
             {
+                if (!string.IsNullOrEmpty(initDir) && Directory.Exists(initDir)) d.InitialDirectory = initDir;
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 List<ClickStep> loaded;
                 try { loaded = Sequence.LoadFile(d.FileName); }
@@ -1763,7 +1819,10 @@ namespace Companian
             {
                 Reminder r = reminders[i];
                 if (now < r.Next) continue;
-                new ToastForm(theme, Lang.T("rm_title"), r.Message).Show();
+                ToastForm toast = new ToastForm(theme, Lang.T("rm_title"), r.Message);
+                openToasts.Add(toast);
+                toast.FormClosed += delegate { openToasts.Remove(toast); };
+                toast.Show();
                 if (r.Sound) SystemSounds.Asterisk.Play();
                 if (r.Repeat) r.Next = now.AddMinutes(r.Minutes);
                 else reminders.RemoveAt(i);
@@ -2040,12 +2099,13 @@ namespace Companian
 
         private void StartDropServerAsync()
         {
+            dropStartError = null;
             try
             {
                 dropServer.Start(DropServer.DefaultPort);
-                Ui(delegate { RefreshDropAdapters(); UpdateDropStatusUi(); UpdateNavDots(); AppendDropLog("> " + GetCurrentDropUrl()); });
+                Ui(delegate { dropStartError = null; RefreshDropAdapters(); UpdateDropStatusUi(); UpdateNavDots(); AppendDropLog("> " + GetCurrentDropUrl()); });
             }
-            catch (Exception ex) { Ui(delegate { UpdateDropStatusUi(); AppendDropLog("! " + Lang.F("dr_err_port", ex.Message)); }); }
+            catch (Exception ex) { Ui(delegate { dropStartError = Lang.F("dr_err_port", ex.Message); UpdateDropStatusUi(); AppendDropLog("! " + dropStartError); }); }
         }
 
         private string GetCurrentDropUrl()
@@ -2097,6 +2157,11 @@ namespace Companian
                 badgeDrop.Text = cfg.Visibility == DropVisibility.ContactsOnly ? Lang.T("dr_vis_contacts") : Lang.T("dr_vis_everyone");
                 badgeDrop.Tone = cfg.Visibility == DropVisibility.ContactsOnly ? BadgeTone.Warning : BadgeTone.Success;
                 if (!dropSending) lblDropStatus.Text = Lang.F("dr_status_ready", GetCurrentDropUrl());
+            }
+            else if (!string.IsNullOrEmpty(dropStartError))
+            {
+                badgeDrop.Text = Lang.T("bdg_error"); badgeDrop.Tone = BadgeTone.Danger;
+                lblDropStatus.Text = dropStartError;
             }
             else
             {
@@ -2296,13 +2361,42 @@ namespace Companian
         {
             if (IsDisposed || !IsHandleCreated) return IncomingDecision.Decline;
             IncomingDecision decision = IncomingDecision.Decline;
+            object sync = new object();
+            bool uiDone = false;
+            bool waiterDone = false;
             ManualResetEvent done = new ManualResetEvent(false);
             Ui(delegate
             {
-                try { using (IncomingTransferDialog dlg = new IncomingTransferDialog(theme, appIcon, req)) { SystemSounds.Asterisk.Play(); dlg.ShowDialog(this); decision = dlg.Decision; } }
-                finally { done.Set(); }
+                try
+                {
+                    using (IncomingTransferDialog dlg = new IncomingTransferDialog(theme, appIcon, req))
+                    {
+                        SystemSounds.Asterisk.Play();
+                        if (!Visible || WindowState == FormWindowState.Minimized) dlg.ShowDialog();
+                        else dlg.ShowDialog(this);
+                        decision = dlg.Decision;
+                    }
+                }
+                finally
+                {
+                    bool disposeNow;
+                    lock (sync)
+                    {
+                        uiDone = true;
+                        disposeNow = waiterDone;
+                        if (!disposeNow) done.Set();
+                    }
+                    if (disposeNow) done.Dispose();
+                }
             });
             done.WaitOne(46000);
+            bool disposeAfterWait;
+            lock (sync)
+            {
+                waiterDone = true;
+                disposeAfterWait = uiDone;
+            }
+            if (disposeAfterWait) done.Dispose();
             return decision;
         }
 
@@ -2329,6 +2423,15 @@ namespace Companian
         {
             string name = txtDropContactName.Text.Trim();
             if (name.Length == 0) return;
+            foreach (DropContact existing in dropContacts)
+            {
+                if (string.IsNullOrEmpty(existing.Fingerprint) &&
+                    string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    txtDropContactName.Clear();
+                    return;
+                }
+            }
             dropContacts.Add(new DropContact { Name = name, Fingerprint = "", AddedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) });
             DropContactStore.Save(dropContacts); dropServer.UpdateConfig(BuildDropConfig()); RefreshDropContacts(); txtDropContactName.Clear();
         }
@@ -2354,7 +2457,18 @@ namespace Companian
 
         private void BrowseDropDir() { using (FolderBrowserDialog d = new FolderBrowserDialog { SelectedPath = txtDropDir.Text }) { if (d.ShowDialog(this) == DialogResult.OK) { txtDropDir.Text = d.SelectedPath; ApplyDropSettings(false); } } }
         private void OpenDropDir() { try { string dir = txtDropDir.Text.Trim(); if (dir.Length == 0) dir = DropUtil.DefaultDownloadDir(); Directory.CreateDirectory(dir); Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true }); } catch (Exception ex) { ShowError(ex); } }
-        private void AppendDropLog(string line) { if (txtDropLog == null) return; if (txtDropLog.TextLength > 120000) txtDropLog.Text = txtDropLog.Text.Substring(60000); txtDropLog.AppendText("[" + DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture) + "] " + line + "\r\n"); }
+        private void AppendDropLog(string line)
+        {
+            string entry = "[" + DateTime.Now.ToString("HH:mm:ss", CultureInfo.CurrentCulture) + "] " + line;
+            if (txtDropLog == null)
+            {
+                if (pendingDropLogs.Count >= 50) pendingDropLogs.RemoveAt(0);
+                pendingDropLogs.Add(entry);
+                return;
+            }
+            if (txtDropLog.TextLength > 120000) txtDropLog.Text = txtDropLog.Text.Substring(60000);
+            txtDropLog.AppendText(entry + "\r\n");
+        }
 
         private string PromptSimpleInput(string title, string labelText, string initial)
         {
@@ -2476,7 +2590,7 @@ namespace Companian
             failedHotkeys.Clear();
             RegisterHotkeyWithFallback(HotkeyClicker, StartHkVks[hkStartIdx], StartHkNames[hkStartIdx]);
             RegisterHotkeyWithFallback(HotkeyCapture, CapHkVks[hkCapIdx], CapHkNames[hkCapIdx]);
-            if (pageBuilt[PageClicker]) UpdateClickerUi();
+            UpdateHotkeyLabels();
         }
 
         private void RegisterHotkeyWithFallback(int id, uint key, string name)
@@ -2543,6 +2657,8 @@ namespace Companian
             if (awake.Active) awake.Disable();
             secondTimer.Stop(); fastTimer.Stop(); pickTimer.Stop();
             CloseWarning();
+            foreach (ToastForm toast in openToasts.ToArray())
+                if (!toast.IsDisposed) toast.Close();
             if (!skipSave) SaveSettings();
             if (picWebQr != null && picWebQr.Image != null) picWebQr.Image.Dispose();
             if (picWifiQr != null && picWifiQr.Image != null) picWifiQr.Image.Dispose();

@@ -596,11 +596,19 @@ namespace Companian
             cancel.Text = Lang.T("sd_cancel");
             now.Text = Lang.T("sd_now");
         }
+
+        public void ApplyTheme(Theme theme)
+        {
+            if (theme == null) return;
+            theme.Apply(this);
+            if (IsHandleCreated) Native.SetDarkTitleBar(Handle, theme.Dark);
+        }
     }
 
     internal sealed class ToastForm : Form
     {
         private static int openCount;
+        private readonly Panel bar;
 
         public ToastForm(Theme theme, string title, string text)
         {
@@ -616,22 +624,28 @@ namespace Companian
             Padding = new Padding(1);
 
             Panel inner = new Panel { Dock = DockStyle.Fill, Tag = "card" };
-            Panel bar = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = theme.Accent };
+            bar = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = theme.Accent };
             Label t = new Label { Text = title, Font = Fonts.Bold, Tag = "accenttext", AutoSize = false, Location = new Point(18, 12), Size = new Size(330, 22) };
             Label m = new Label { Text = text, AutoSize = false, Location = new Point(18, 36), Size = new Size(332, 46) };
             Button ok = new Button { Text = Lang.T("rm_close"), Tag = "accent", Size = new Size(88, 30), Location = new Point(262, 86) };
             ok.Click += delegate { Close(); };
             inner.Controls.AddRange(new Control[] { bar, t, m, ok });
             Controls.Add(inner);
-            theme.Apply(this);
-            bar.BackColor = theme.Accent;
-            BackColor = theme.BorderStrong;
+            ApplyTheme(theme);
             ResumeLayout(false);
 
             Rectangle wa = Screen.PrimaryScreen.WorkingArea;
             int offset = (openCount % 4) * (Height + 10);
             Location = new Point(wa.Right - Width - 16, wa.Bottom - Height - 16 - offset);
             openCount++;
+        }
+
+        public void ApplyTheme(Theme theme)
+        {
+            if (theme == null) return;
+            theme.Apply(this);
+            bar.BackColor = theme.Accent;
+            BackColor = theme.BorderStrong;
         }
 
         protected override bool ShowWithoutActivation { get { return true; } }

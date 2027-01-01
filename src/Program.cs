@@ -8,16 +8,16 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("nedimdmir")]
 [assembly: AssemblyProduct("Companian")]
 [assembly: AssemblyCopyright("Copyright © 2026 nedimdmir")]
-[assembly: AssemblyVersion("1.8.1.0")]
-[assembly: AssemblyFileVersion("1.8.1.0")]
-[assembly: AssemblyInformationalVersion("1.8.1")]
+[assembly: AssemblyVersion("1.8.2.0")]
+[assembly: AssemblyFileVersion("1.8.2.0")]
+[assembly: AssemblyInformationalVersion("1.8.2")]
 
 namespace Companian
 {
     internal static class AppInfo
     {
         public const string Name = "Companian";
-        public const string Version = "1.8.1";
+        public const string Version = "1.8.2";
         public const string Publisher = "nedimdmir";
         public const string RepoUrl = "https://github.com/nedimdmir/Companian";
         public const string Description = "Auto clicker, local file drop, bulk installer, shutdown timer, keep-awake and reminders for Windows";
@@ -36,7 +36,6 @@ namespace Companian
             bool startInTray = HasArg(args, "--tray");
             bool uninstall = HasArg(args, "--uninstall");
             bool quiet = HasArg(args, "--quiet");
-            bool elevatedTaskRun = HasArg(args, "--elevated-task-run");
 
             if (HasArg(args, "--setup-elevated-shortcut"))
             {
@@ -74,7 +73,7 @@ namespace Companian
             }
 
             bool created;
-            Mutex mutex = new Mutex(true, elevatedTaskRun ? @"Local\Companian.ElevatedSingleInstance" : @"Local\Companian.SingleInstance", out created);
+            Mutex mutex = new Mutex(true, @"Local\Companian.SingleInstance", out created);
             if (!created)
             {
                 bool acquired = false;

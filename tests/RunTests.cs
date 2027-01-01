@@ -172,6 +172,22 @@ internal static class CompanianTests
         Assert(!DropUtil.IsValidPeerEndpoint("http", 80), "Reject privileged port");
         Assert(DropUtil.IsPrivateIpv4("192.168.137.1"), "Hotspot IP private");
         Assert(!DropUtil.IsLanIpv4("8.8.8.8"), "Public IP rejected for discovery");
+
+        string resDir = Path.Combine(Path.GetTempPath(), "companian-res-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(resDir);
+        try
+        {
+            string t1, p1, t2, p2;
+            DropUtil.ReserveUniquePaths(resDir, "photo.jpg", out t1, out p1);
+            DropUtil.ReserveUniquePaths(resDir, "photo.jpg", out t2, out p2);
+            Assert(t1 != t2 && p1 != p2, "ReserveUniquePaths returns distinct paths");
+            Assert(File.Exists(p1) && File.Exists(p2), "ReserveUniquePaths creates .part reservations");
+
+            File.SetLastWriteTimeUtc(p1, DateTime.UtcNow.AddHours(-25));
+            DropUtil.CleanupStalePartFiles(resDir);
+            Assert(!File.Exists(p1) && File.Exists(p2), "CleanupStalePartFiles deletes only >24h .part files");
+        }
+        finally { try { Directory.Delete(resDir, true); } catch { } }
     }
 
     private static void TestDropEndToEndSecurityAndFeatures()
@@ -214,7 +230,11 @@ internal static class CompanianTests
                 string setCookie;
                 string html = HttpText("http://127.0.0.1:" + port + "/?k=" + key, "GET", null, null, out setCookie);
                 Assert(html.Contains("Companian Drop") && html.Contains("SecTest-PC"), "GET / with valid key returns HTML");
+                Assert(html.Contains("X-Drop-Key") && html.Contains("execCommand('copy')"), "Web Drop HTML includes X-Drop-Key and HTTP copy fallback");
                 Assert(setCookie.Contains("companian_k=" + key) && setCookie.Contains("HttpOnly"), "Sets HttpOnly access cookie");
+
+                FieldInfo mcField = typeof(DropServer).GetField("multicastClient", BindingFlags.NonPublic | BindingFlags.Instance);
+                Assert(mcField.GetValue(server) == null, "UDP multicast socket not opened when EnableLanDiscovery is false");
 
                 // 2. CSRF / cross-origin Origin header blocked
                 var badOrigin = new Dictionary<string, string>
@@ -272,10 +292,19 @@ internal static class CompanianTests
                 string bigUrl = "http://127.0.0.1:" + port + "/web/upload?sessionId=" + bigSid + "&fileId=f1&token=" + bigTok;
                 Assert(HttpStatus(bigUrl, "POST", new string('X', 80000), keyHdr) == 413, "Oversized upload blocked 413");
 
-                // 6. LocalSend name-spoofing blocked in ContactsOnly
+                // 6. LocalSend name-spoofing blocked in ContactsOnly & >200 files rejected
                 cfg.Visibility = DropVisibility.ContactsOnly;
                 cfg.Contacts = new List<DropContact> { new DropContact { Name = "RealDevice", Fingerprint = "deadbeef1234" } };
                 server.UpdateConfig(cfg);
+                StringBuilder tooManySb = new StringBuilder("{\"info\":{\"alias\":\"AnyAlias\",\"fingerprint\":\"deadbeef1234\"},\"files\":{");
+                for (int i = 0; i < 201; i++)
+                {
+                    if (i > 0) tooManySb.Append(',');
+                    tooManySb.Append("\"f").Append(i).Append("\":{\"fileName\":\"a.txt\",\"size\":1}");
+                }
+                tooManySb.Append("}}");
+                Assert(HttpStatus("https://127.0.0.1:" + port + "/api/localsend/v2/prepare-upload", "POST", tooManySb.ToString(), null) == 400,
+                    "LocalSend prepare-upload rejects >200 files with 400");
                 string spoofJson = "{\"info\":{\"alias\":\"RealDevice\",\"fingerprint\":\"attacker999\"},\"files\":{\"f1\":{\"fileName\":\"a.txt\",\"size\":1}}}";
                 Assert(HttpStatus("https://127.0.0.1:" + port + "/api/localsend/v2/prepare-upload", "POST", spoofJson, null) == 403,
                     "Alias spoofing blocked when fingerprint does not match");
@@ -283,10 +312,20 @@ internal static class CompanianTests
                 Assert(HttpStatus("https://127.0.0.1:" + port + "/api/localsend/v2/prepare-upload", "POST", legitJson, null) == 200,
                     "Matching cryptographic fingerprint accepted");
 
-                // 7. PIN brute-force lockout (5 failures -> 6th returns 429)
+                // 7. PIN brute-force lockout (5 failures -> 6th returns 429) & auth cookie reused on POST
                 cfg.Visibility = DropVisibility.Everyone;
                 cfg.Pin = "7391";
                 server.UpdateConfig(cfg);
+                string authCookieHeader;
+                HttpText("http://127.0.0.1:" + port + "/web/auth", "POST",
+                    "{\"senderName\":\"CookiePhone\",\"pin\":\"7391\"}", keyHdr, out authCookieHeader);
+                string authCookiePair = authCookieHeader.Split(';')[0].Trim();
+                var cookieHdr = new Dictionary<string, string> { { "X-Drop-Key", key }, { "Cookie", authCookiePair } };
+                Assert(HttpStatus("http://127.0.0.1:" + port + "/web/text", "POST",
+                    "{\"text\":\"from-cookie\"}", cookieHdr) == 200, "POST /web/text accepts companian_auth cookie without PIN");
+                Assert(HttpStatus("http://127.0.0.1:" + port + "/web/prepare", "POST",
+                    "{\"files\":[{\"name\":\"c.txt\",\"size\":3}]}", cookieHdr) == 200, "POST /web/prepare accepts companian_auth cookie without PIN");
+
                 for (int i = 0; i < 5; i++)
                 {
                     Assert(HttpStatus("http://127.0.0.1:" + port + "/web/auth", "POST",
@@ -340,6 +379,30 @@ internal static class CompanianTests
 
             applyTheme.Invoke(form, new object[] { false });
             applyTheme.Invoke(form, new object[] { true });
+
+            // Theme switch with open ToastForm and WarningForm must not throw ArgumentException
+            FieldInfo themeField = typeof(MainForm).GetField("theme", flags);
+            FieldInfo warnField = typeof(MainForm).GetField("warnForm", flags);
+            FieldInfo toastsField = typeof(MainForm).GetField("openToasts", flags);
+            FieldInfo iconField = typeof(MainForm).GetField("appIcon", flags);
+            Theme curTheme = (Theme)themeField.GetValue(form);
+            Icon curIcon = (Icon)iconField.GetValue(form);
+            ToastForm toast = new ToastForm(curTheme, "Reminder", "Theme test");
+            WarningForm warn = new WarningForm(curTheme, curIcon);
+            ((System.Collections.IList)toastsField.GetValue(form)).Add(toast);
+            warnField.SetValue(form, warn);
+            toast.Show();
+            warn.Show();
+            applyTheme.Invoke(form, new object[] { false });
+            toast.Refresh();
+            warn.Refresh();
+            applyTheme.Invoke(form, new object[] { true });
+            toast.Refresh();
+            warn.Refresh();
+            toast.Close();
+            warn.Close();
+            toast.Dispose();
+            warn.Dispose();
 
             skipSaveField.SetValue(form, true);
         }
