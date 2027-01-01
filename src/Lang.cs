@@ -71,7 +71,7 @@ namespace Companian
             A("nav_awake", "Uyanık Tut", "Keep Awake", "Wach halten", "Mantener activo");
             A("nav_reminder", "Hatırlatıcı", "Reminders", "Erinnerungen", "Recordatorios");
             A("nav_setup", "Toplu Kurulum", "Bulk Install", "Massen-Setup", "Instalación masiva");
-            A("nav_drop", "Dosya Paylaşımı", "File Drop", "Dateifreigabe", "Compartir archivos");
+            A("nav_drop", "AirDrop / Paylaşım", "AirDrop / File Drop", "AirDrop / Freigabe", "AirDrop / Compartir");
             A("nav_settings", "Ayarlar", "Settings", "Einstellungen", "Ajustes");
 
             // Units
@@ -594,7 +594,7 @@ namespace Companian
 
             // French translations for the main navigation, clicker workflow, drop page and common settings.
             AF("nav_clicker", "Clic automatique"); AF("nav_shutdown", "Minuterie d’arrêt"); AF("nav_awake", "Garder actif");
-            AF("nav_reminder", "Rappels"); AF("nav_setup", "Installation groupée"); AF("nav_drop", "Partage local"); AF("nav_settings", "Paramètres");
+            AF("nav_reminder", "Rappels"); AF("nav_setup", "Installation groupée"); AF("nav_drop", "AirDrop / Partage"); AF("nav_settings", "Paramètres");
             AF("clk_window_selected", "Fenêtre cible : {0} (+{1}, +{2})");
             AF("clk_window_none", "Aucune fenêtre cible sélectionnée.");
             AF("clk_jitter", "Variation (±ms) :"); AF("clk_input_mode", "Mode :");

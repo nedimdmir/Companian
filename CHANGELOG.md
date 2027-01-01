@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1 — 2027-01-01
+
+- Fix a startup crash (`ArgumentOutOfRangeException`) caused by `Load*Settings()` setting `ComboBox.SelectedIndex` before `EnsurePageBuilt()` populated ComboBox items.
+- Make the sidebar navigation list scrollable and anchored between header and footer so all 7 entries stay visible across DPI scales.
+- Rename the File Drop sidebar entry to **AirDrop / Paylaşım** (`AirDrop / File Drop`, `AirDrop / Freigabe`, `AirDrop / Compartir`, `AirDrop / Partage`) so it is immediately recognizable.
+- Add a full `MainForm` UI smoke test to `tests/RunTests.cs` covering all 7 pages, all 5 languages, and both themes.
+
 ## 1.8.0 — 2026-12-30
 
 ### Security hardening

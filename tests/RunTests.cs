@@ -21,6 +21,7 @@ internal static class CompanianTests
         passed++;
     }
 
+    [STAThread]
     private static int Main()
     {
         ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
@@ -34,6 +35,7 @@ internal static class CompanianTests
         TestElevatedShortcutSecurity();
         TestDropUtilSecurity();
         TestDropEndToEndSecurityAndFeatures();
+        TestMainFormAllPagesLoadCleanly();
 
         Console.WriteLine("ALL TESTS PASSED: " + passed + " assertions.");
         return 0;
@@ -306,6 +308,40 @@ internal static class CompanianTests
                 try { Directory.Delete(saveDir, true); } catch { }
                 try { File.Delete(sendFile); } catch { }
             }
+        }
+    }
+
+    private static void TestMainFormAllPagesLoadCleanly()
+    {
+        Settings s = new Settings();
+        s.Set("language", "tr");
+        s.Set("dr_vis", 0); // Do not start TCP listener during UI smoke test
+        Lang.Set("tr");
+
+        using (MainForm form = new MainForm(s, true))
+        {
+            BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            MethodInfo selectPage = typeof(MainForm).GetMethod("SelectPage", flags);
+            MethodInfo applyTheme = typeof(MainForm).GetMethod("ApplyTheme", flags);
+            FieldInfo navField = typeof(MainForm).GetField("navItems", flags);
+            FieldInfo skipSaveField = typeof(MainForm).GetField("skipSave", flags);
+
+            for (int i = 0; i < 7; i++)
+                selectPage.Invoke(form, new object[] { i });
+
+            var navItems = (System.Collections.IList)navField.GetValue(form);
+            Assert(navItems.Count == 7, "Sidebar should contain 7 items, got " + navItems.Count);
+            var dropItem = (System.Windows.Forms.Control)navItems[5];
+            Assert(dropItem.Text.Contains("AirDrop"), "Drop sidebar item should mention AirDrop, got: " + dropItem.Text);
+
+            foreach (string code in Lang.Codes)
+                Lang.Set(code);
+            Lang.Set("tr");
+
+            applyTheme.Invoke(form, new object[] { false });
+            applyTheme.Invoke(form, new object[] { true });
+
+            skipSaveField.SetValue(form, true);
         }
     }
 

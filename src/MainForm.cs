@@ -633,8 +633,10 @@ namespace Companian
 
             SmoothFlowPanel list = new SmoothFlowPanel
             {
-                FlowDirection = FlowDirection.TopDown, WrapContents = false,
-                Location = new Point(0, 88), Size = new Size(235, NavKeys.Length * 48 + 12), Tag = "nav"
+                FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true,
+                Location = new Point(0, 84), Size = new Size(235, nav.Height - 122),
+                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                Tag = "nav"
             };
             for (int i = 0; i < NavKeys.Length; i++)
             {
@@ -657,6 +659,31 @@ namespace Companian
             Controls.Add(nav);
         }
 
+        private void FillPageCombos(int pageIndex)
+        {
+            switch (pageIndex)
+            {
+                case PageClicker:
+                    SetCombo(cbInputMode, "clk_mode_mouse", "clk_mode_key");
+                    SetCombo(cbButton, "btn_left", "btn_right", "btn_middle");
+                    SetCombo(cbClickType, "clk_single", "clk_double");
+                    SetCombo(sqButton, "btn_left", "btn_right", "btn_middle");
+                    SetCombo(sqType, "clk_single", "clk_double");
+                    break;
+                case PageShutdown:
+                    SetCombo(cbAction, Power.ActionKeys);
+                    break;
+                case PageDrop:
+                    SetCombo(cbDropVisQuick, "dr_vis_off", "dr_vis_everyone", "dr_vis_contacts");
+                    SetCombo(cbDropVis, "dr_vis_off", "dr_vis_everyone", "dr_vis_contacts");
+                    SetCombo(cbDropApprove, "dr_approve_ask", "dr_approve_contacts", "dr_approve_auto");
+                    break;
+                case PageSettings:
+                    SetCombo(cbTheme, "th_dark", "th_light");
+                    break;
+            }
+        }
+
         private void EnsurePageBuilt(int index)
         {
             if (pageBuilt[index]) return;
@@ -667,13 +694,13 @@ namespace Companian
             SuspendLayout();
             switch (index)
             {
-                case PageClicker: BuildClickerPage(); LoadClickerSettings(); break;
-                case PageShutdown: BuildShutdownPage(); LoadShutdownSettings(); break;
+                case PageClicker: BuildClickerPage(); FillPageCombos(index); LoadClickerSettings(); break;
+                case PageShutdown: BuildShutdownPage(); FillPageCombos(index); LoadShutdownSettings(); break;
                 case PageAwake: BuildAwakePage(); LoadAwakeSettings(); break;
                 case PageReminder: BuildReminderPage(); LoadReminderSettings(); break;
                 case PageSetup: BuildSetupPage(); LoadSetupSettings(); break;
-                case PageDrop: BuildDropPage(); LoadDropSettings(); break;
-                case PageSettings: BuildSettingsPage(); LoadGeneralSettings(); break;
+                case PageDrop: BuildDropPage(); FillPageCombos(index); LoadDropSettings(); break;
+                case PageSettings: BuildSettingsPage(); FillPageCombos(index); LoadGeneralSettings(); break;
             }
             FixNumericMargins(pages[index], CurrentAutoScaleDimensions.Width / 96f);
             theme.Apply(pages[index]);
