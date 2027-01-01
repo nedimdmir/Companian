@@ -32,14 +32,15 @@
 
 | | |
 |---|---|
-| 🖱️ **Otomatik tıklayıcı** | İmlecin olduğu yere, sabit koordinata veya seçtiğin pencerenin içindeki bir hedefe tıklar. Pencere hedefi taşındığında konumunu takip eder. Sol / sağ / orta tuş, tek veya çift tık. Tıklama aralığını saat-dakika-saniye-milisaniye olarak ayarla. **Belirli sayıda**, **belirli süre boyunca** veya **sonsuz** tıklama. **Konum listesi:** birden fazla konumu sıraya ekle, listeyi `.json` olarak kaydet ve tekrar yükle. |
+| 🖱️ **Otomatik tıklayıcı** | İmlecin olduğu yere, sabit koordinata, pencere içi göreli hedefe veya konum listesine tıklar; ayrıca **klavye tuşu modu** (`Space`, `Enter`, `Tab`, `E/F/R`, `1–5`) ve **rastgele sapma (jitter ±ms)** içerir. Sol / sağ / orta tuş, tek veya çift tık, saat-dakika-saniye-milisaniye aralık, `.json` kaydet/yükle. |
 | ⌨️ **Genel kısayollar** | **F6** her uygulamadayken tıklayıcıyı başlatır/durdurur. **F8** imleç konumunu kaydeder. Bu tuşlardan biri doluysa **Ctrl+Alt** ile otomatik yedek kısayol denenir. |
 | 📦 **Toplu kurulum yöneticisi** | Format sonrası programlarını (Chrome, VLC, WinRAR, 7-Zip, VS Code... 40 hazır program) tek tek kurmak yerine işaretle, **winget** ile sırayla kurulsun. winget'te arama yapıp istediğin paketi ekleyebilir, kendi **.exe / .msi / .msix / .appx** kurulum dosyalarını da listeye koyabilirsin. Bilinen MSI, Inno Setup ve NSIS kurulumları tanınır; diğer EXE'ler kurulum penceresini açar ve gerekirse parametrelerini girebilirsin. **"Yalnızca benim için kur"** açıkken yönetici isteyenler atlanır; kapalıyken MSI için Windows yönetici onayı isteyebilir. MSIX/APPX Windows tarafından geçerli kullanıcıya kurulur. Her programın durumu ve kayıt (log) görünür. Listeyi `.json` olarak kaydet ve tekrar kullan. |
 | ⏻ **Kapatma zamanlayıcısı** | Geri sayım ("1 saat sonra") ya da belirli bir saat ("23:30'da") sonunda **kapat, yeniden başlat, uyku, hazırda beklet, ekranı kilitle veya oturumu kapat**. Hızlı seçim düğmeleri (15 dk, 30 dk, 1 sa, 2 sa), son 1 dakikada iptal penceresi, isteğe bağlı zorla kapatma. |
 | ☀️ **Uyanık tut** | Bilgisayarın uykuya geçmesini ve ekranın kapanmasını engeller; süresiz ya da belirli dakika boyunca. İsteğe bağlı olarak fareyi dakikada bir 1 piksel oynatır. |
 | 🔔 **Hatırlatıcılar** | "30 dakika sonra mola ver" gibi tek seferlik veya tekrarlayan bildirimler. |
 | 🛡️ **İsteğe bağlı yönetici kısayolu** | Ayarlar'dan bir kez yönetici onayı vererek Görev Zamanlayıcı'ya en yüksek ayrıcalıklı bir görev ekle ve masaüstü kısayoluyla uygulamayı sonraki açılışlarda UAC penceresi olmadan yönetici olarak başlat. |
-| 🌍 **4 dil** | İlk açılışta dilini seç: Türkçe, English, Deutsch veya Español. Daha sonra Ayarlar'dan değiştirebilirsin. |
+| 📡 **Dosya paylaşımı (Drop)** | %100 yerel, şifreli ve doğrudan aktarım — dosyalarınız internete veya üçüncü parti sunuculara gönderilmez. **Windows Hotspot + Wi-Fi QR kodu** ile aynı ağda olmadan bağlanın; **uygulamasız Web Drop & QR kod** (oturum anahtarlı, CSRF/PIN/boyut korumalı), **metin/pano paylaşımı**, **tümünü `.zip` indir**, **LocalSend v2** parmak izi doğrulamalı aktarım ve `Zone.Identifier` koruması sunar. |
+| 🌍 **5 dil** | İlk açılışta dilini seç: Türkçe, English, Deutsch, Español veya Français. Daha sonra Ayarlar'dan değiştirebilirsin. |
 | 🎨 **Koyu / açık tema** | Marka renklerine uygun lacivert-mor palet, okunaklı metinler ve Windows 11 koyu başlık çubuğu. |
 | 📥 **Sistem tepsisi** | Kapatınca tepside çalışmaya devam eder; istersen Windows ile birlikte başlar. |
 
@@ -109,7 +110,8 @@ powershell -ExecutionPolicy Bypass -File .\build.ps1
 | ⏻ **Shutdown timer** | After a countdown ("in 1 hour") or at a set time ("at 23:30"): **shut down, restart, sleep, hibernate, lock or sign out**. Quick picks (15 min, 30 min, 1 h, 2 h), a cancel window in the last minute, optional force-close. |
 | ☀️ **Keep awake** | Stops the PC from sleeping and the screen from turning off, indefinitely or for a number of minutes. Can nudge the mouse by 1 px every minute. |
 | 🔔 **Reminders** | One-off or repeating on-screen notifications, e.g. "take a break in 30 minutes". |
-| 🌍 **5 languages** | Choose Türkçe, English, Deutsch, Español or Français on first launch; change it later in Settings. French is translated across the main navigation, clicker and common settings; remaining text uses English. |
+| 📡 **File Drop** | 100% local, encrypted, direct transfers — your files never touch the internet or third-party servers. Turn on **Windows Mobile Hotspot + Wi-Fi QR code** to connect without sharing a router. **Instant Web Drop & QR code** (access-key & CSRF protected) supports zero-install file transfers, **text/clipboard sharing**, **Download All (.zip)**, **LocalSend v2** certificate-pinned transfers, single-use upload tokens, PIN brute-force lockout, DPAPI secret storage, and NTFS `Zone.Identifier` marking. |
+| 🌍 **5 languages** | Choose Türkçe, English, Deutsch, Español or Français on first launch; change it later in Settings. |
 | 🎨 **Dark / light theme** | Brand-matched navy and violet colors, readable contrast and the Windows 11 dark title bar. |
 | 📥 **System tray** | Keeps running in the tray when closed and can start with Windows. |
 
@@ -179,6 +181,8 @@ src/
   Clicker.cs     background click engine (SendInput, ms timing)
   Sequence.cs    click-position lists, .json save / load
   Setup.cs       bulk install: winget + setup files, program catalog, .json lists
+  Drop.cs        100% local file drop (Hotspot, Web Drop, LocalSend v2, contacts)
+  QrCode.cs      built-in ISO/IEC 18004 QR code generator
   Power.cs       shutdown / restart / sleep / lock, keep-awake
   Installer.cs   per-user install, shortcuts, autostart (HKCU only)
   Lang.cs        translations (tr, en, de, es)

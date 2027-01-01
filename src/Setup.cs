@@ -519,6 +519,7 @@ namespace Companian
 
             string ext = Path.GetExtension(it.FilePath).ToLowerInvariant();
             string exe, args;
+            string appxEnvPath = null;
             if (ext == ".msi")
             {
                 exe = Path.Combine(Environment.SystemDirectory, "msiexec.exe");
@@ -527,8 +528,10 @@ namespace Companian
             else if (ext == ".msix" || ext == ".msixbundle" || ext == ".appx" || ext == ".appxbundle")
             {
                 // App packages always install for the current user only.
+                // Pass the path via environment variable to prevent PowerShell command injection.
                 exe = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-                args = "-NoProfile -NonInteractive -Command \"Add-AppxPackage -Path '" + it.FilePath.Replace("'", "''") + "'\"";
+                appxEnvPath = it.FilePath;
+                args = "-NoProfile -NonInteractive -Command \"Add-AppxPackage -LiteralPath $env:COMPANIAN_PKG_PATH\"";
                 if (!userOnly) Write("  ! MSIX/AppX packages are installed for the current user only.");
             }
             else
@@ -597,6 +600,7 @@ namespace Companian
             {
                 ProcessStartInfo psi = Hidden(exe, args);
                 psi.WorkingDirectory = Path.GetDirectoryName(it.FilePath);
+                if (appxEnvPath != null) psi.EnvironmentVariables["COMPANIAN_PKG_PATH"] = appxEnvPath;
                 // Run "requireAdministrator" installers as the normal user instead of asking for UAC.
                 if (userOnly) psi.EnvironmentVariables["__COMPAT_LAYER"] = "RunAsInvoker";
                 if (!silent) psi.CreateNoWindow = false;
@@ -741,7 +745,19 @@ namespace Companian
 
         private static string Quote(string s)
         {
-            return "\"" + (s ?? "").Replace("\"", "") + "\"";
+            s = s ?? "";
+            StringBuilder sb = new StringBuilder("\"");
+            int slashes = 0;
+            foreach (char c in s)
+            {
+                if (c == '\\') { slashes++; continue; }
+                if (c == '"') sb.Append('\\', slashes * 2 + 1);
+                else sb.Append('\\', slashes);
+                sb.Append(c);
+                slashes = 0;
+            }
+            sb.Append('\\', slashes * 2).Append('"');
+            return sb.ToString();
         }
 
         private static string Hex(int code)

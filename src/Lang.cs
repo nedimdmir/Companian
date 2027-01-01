@@ -43,7 +43,7 @@ namespace Companian
         {
             string[] v;
             if (!map.TryGetValue(key, out v)) return key;
-            return string.IsNullOrEmpty(v[current]) ? v[1] : v[current];
+            return current < v.Length && !string.IsNullOrEmpty(v[current]) ? v[current] : v[1];
         }
 
         public static string F(string key, params object[] args)
@@ -71,6 +71,7 @@ namespace Companian
             A("nav_awake", "Uyanık Tut", "Keep Awake", "Wach halten", "Mantener activo");
             A("nav_reminder", "Hatırlatıcı", "Reminders", "Erinnerungen", "Recordatorios");
             A("nav_setup", "Toplu Kurulum", "Bulk Install", "Massen-Setup", "Instalación masiva");
+            A("nav_drop", "Dosya Paylaşımı", "File Drop", "Dateifreigabe", "Compartir archivos");
             A("nav_settings", "Ayarlar", "Settings", "Einstellungen", "Ajustes");
 
             // Units
@@ -91,6 +92,8 @@ namespace Companian
             A("clk_window_pick", "Pencerede hedef seç (3 sn)", "Pick a target in a window (3 s)", "Ziel im Fenster wählen (3 s)", "Elegir objetivo en una ventana (3 s)");
             A("clk_window_hint", "Hedefi seçmek için düğmeye bas, 3 saniye içinde pencere içindeki noktaya gel. Pencere taşınırsa hedef de taşınır; seçim uygulama kapanana kadar geçerlidir.", "Click the button, then point at a spot inside the window within 3 seconds. The target follows the window and stays selected until Companian closes.", "Klicken Sie auf die Schaltfläche und zeigen Sie binnen 3 Sekunden auf eine Stelle im Fenster. Das Ziel folgt dem Fenster und bleibt bis zum Schließen von Companian ausgewählt.", "Pulsa el botón y señala un punto de la ventana en 3 segundos. El objetivo sigue a la ventana y permanece seleccionado hasta cerrar Companian.");
             A("clk_window_invalid", "Hedef pencere bulunamadı. Tekrar seç.", "Target window not found. Pick again.", "Zielfenster nicht gefunden. Erneut wählen.", "Ventana objetivo no encontrada. Elígela de nuevo.");
+            A("clk_window_selected", "Hedef pencere: {0} (+{1}, +{2})", "Target window: {0} (+{1}, +{2})", "Zielfenster: {0} (+{1}, +{2})", "Ventana objetivo: {0} (+{1}, +{2})");
+            A("clk_window_none", "Henüz pencere hedefi seçilmedi.", "No window target selected yet.", "Noch kein Fensterziel ausgewählt.", "Aún no hay una ventana seleccionada.");
             A("clk_input_fail", "Windows tıklamayı hedefe iletemedi. Hedef uygulama yönetici olarak çalışıyorsa Companian'ı da yönetici olarak aç.", "Windows could not send the click. If the target app runs as administrator, run Companian as administrator too.", "Windows konnte den Klick nicht senden. Wenn die Ziel-App als Administrator läuft, starten Sie auch Companian als Administrator.", "Windows no pudo enviar el clic. Si la aplicación de destino se ejecuta como administrador, inicia también Companian como administrador.");
             A("clk_pick", "Konum seç (3 sn)", "Pick position (3 s)", "Position wählen (3 s)", "Elegir posición (3 s)");
             A("clk_picking", "İmleci hedefe götür: {0}...", "Move the cursor to the target: {0}...", "Maus zum Ziel bewegen: {0}...", "Mueve el cursor al objetivo: {0}...");
@@ -391,9 +394,241 @@ namespace Companian
                 "Companian v{0} · Open Source, MIT-Lizenz", "Companian v{0} · Código abierto, licencia MIT");
             A("st_github", "GitHub sayfasını aç", "Open the GitHub page", "GitHub-Seite öffnen", "Abrir la página de GitHub");
 
-            // French translations for the main navigation, clicker workflow and common settings.
+            // Local File Drop (100% local, zero third-party servers)
+            A("dr_sub", "iPhone, Android, Samsung, Huawei, Xiaomi ve bilgisayarlar arasında %100 yerel ve doğrudan dosya gönderip alın.",
+                "Send and receive files directly between iPhone, Android, Samsung, Huawei, Xiaomi and PCs — 100% local.",
+                "Dateien direkt zwischen iPhone, Android, Samsung, Huawei, Xiaomi und PCs senden und empfangen — 100 % lokal.",
+                "Envía y recibe archivos directamente entre iPhone, Android, Samsung, Huawei, Xiaomi y PC: 100 % local.");
+            A("dr_privacy_note", "%100 yerel doğrudan aktarım · Dosyalarınız internete veya üçüncü parti sunuculara gönderilmez.",
+                "100% local direct transfer · Your files never leave your device or touch third-party servers.",
+                "100 % lokale Direktübertragung · Deine Dateien verlassen niemals dein lokales Netzwerk.",
+                "Transferencia directa 100 % local · Tus archivos nunca salen de tu red ni pasan por terceros.");
+            A("dr_status_off", "Paylaşım kapalı", "Sharing is off", "Freigabe ist aus", "Compartir desactivado");
+            A("dr_status_ready", "Hazır · {0}", "Ready · {0}", "Bereit · {0}", "Listo · {0}");
+            A("dr_status_sending", "Gönderiliyor: {0} ({1}%)", "Sending: {0} ({1}%)", "Senden: {0} ({1}%)", "Enviando: {0} ({1}%)");
+            A("dr_status_receiving", "Alınıyor: {0} ({1}%)", "Receiving: {0} ({1}%)", "Empfangen: {0} ({1}%)", "Recibiendo: {0} ({1}%)");
+            A("dr_cancel_transfer", "Aktarımı iptal et", "Cancel transfer", "Übertragung abbrechen", "Cancelar transferencia");
+            A("dr_vis_label", "Görünürlük:", "Visibility:", "Sichtbarkeit:", "Visibilidad:");
+            A("dr_vis_off", "Kapalı (kimse göremez)", "Off (hidden)", "Aus (verborgen)", "Desactivado (oculto)");
+            A("dr_vis_everyone", "Herkese açık (aynı ağ / Hotspot)", "Everyone (local network / Hotspot)", "Alle (lokales Netz / Hotspot)", "Todos (red local / Hotspot)");
+            A("dr_vis_contacts", "Sadece izinli kişiler", "Trusted contacts only", "Nur vertrauenswürdige Kontakte", "Solo contactos de confianza");
+            A("dr_card_hotspot", "Doğrudan Bağlantı — Windows Hotspot (Farklı ağdaki cihazlar için)",
+                "Direct Link — Windows Hotspot (for devices on another network)",
+                "Direktverbindung — Windows-Hotspot (für Geräte in anderem Netz)",
+                "Conexión directa — Zona Wi-Fi de Windows (otra red)");
+            A("dr_hotspot_desc", "Telefon ve bilgisayar aynı Wi-Fi ağında değilse tek tıkla Windows'un yerleşik Hotspot'unu açın ve Wi-Fi QR kodunu telefon kamerasıyla okutun. İnternet veya yönlendirici gerekmez.",
+                "If your phone and PC are not on the same Wi-Fi, turn on Windows Mobile Hotspot and scan the Wi-Fi QR code with your phone camera. No router or third-party app required.",
+                "Wenn Smartphone und PC nicht im selben WLAN sind, starte den Windows-Hotspot und scanne den WLAN-QR-Code mit der Kamera.",
+                "Si el móvil y el PC no están en la misma Wi-Fi, activa la zona Wi-Fi de Windows y escanea el QR Wi-Fi con la cámara.");
+            A("dr_hotspot_on", "Hotspot açık", "Hotspot on", "Hotspot an", "Hotspot activo");
+            A("dr_hotspot_off", "Hotspot kapalı", "Hotspot off", "Hotspot aus", "Hotspot inactivo");
+            A("dr_hotspot_busy", "İşleniyor...", "Working...", "Wird umgeschaltet...", "Procesando...");
+            A("dr_hotspot_start", "Hotspot'u başlat", "Start Hotspot", "Hotspot starten", "Iniciar Hotspot");
+            A("dr_hotspot_stop", "Hotspot'u durdur", "Stop Hotspot", "Hotspot stoppen", "Detener Hotspot");
+            A("dr_hotspot_settings", "Windows ayarları", "Windows settings", "Windows-Einstellungen", "Ajustes de Windows");
+            A("dr_hotspot_wifi_qr", "1) Wi-Fi'ye bağlanmak için kamerayla okut:", "1) Scan with camera to join Wi-Fi:",
+                "1) Mit Kamera scannen, um WLAN beizutreten:", "1) Escanea con la cámara para unirte al Wi-Fi:");
+            A("dr_hotspot_creds", "Ağ adı: {0}  ·  Şifre: {1}", "Network: {0}  ·  Password: {1}",
+                "Netzwerk: {0}  ·  Passwort: {1}", "Red: {0}  ·  Contraseña: {1}");
+            A("dr_hotspot_err", "Hotspot kontrol edilemedi: {0}", "Could not control Hotspot: {0}",
+                "Hotspot konnte nicht gesteuert werden: {0}", "No se pudo controlar el Hotspot: {0}");
+            A("dr_card_web", "Anında Web Paylaşımı & QR Kod (Uygulamasız)",
+                "Instant Web Drop & QR Code (No App Needed)",
+                "Sofortige Web-Freigabe & QR-Code (ohne App)",
+                "Envío web instantáneo y código QR (sin app)");
+            A("dr_web_hint", "iPhone, Android, Samsung, Huawei veya Xiaomi kamerasıyla QR kodu okutun ya da adresi tarayıcıda açın. Hiçbir uygulama kurmadan dosya gönderip alabilirsiniz.",
+                "Scan the QR code with any iPhone, Android, Samsung, Huawei or Xiaomi camera, or open the address in a browser. Send and receive without installing any app.",
+                "Scanne den QR-Code mit iPhone, Android, Samsung, Huawei oder Xiaomi oder öffne die Adresse im Browser — ganz ohne App-Installation.",
+                "Escanea el código QR con iPhone, Android, Samsung, Huawei o Xiaomi, o abre la dirección en el navegador sin instalar nada.");
+            A("dr_adapter", "Ağ adresi:", "Network IP:", "Netzwerk-IP:", "IP de red:");
+            A("dr_copy_url", "Adresi kopyala", "Copy URL", "URL kopieren", "Copiar URL");
+            A("dr_copied", "Kopyalandı", "Copied", "Kopiert", "Copiado");
+            A("dr_shared_files", "Telefona indirilebilir dosyalar:", "Files shared for download:",
+                "Zum Download freigegebene Dateien:", "Archivos compartidos para descarga:");
+            A("dr_shared_empty", "Henüz paylaşılan dosya yok. Dosya ekleyin veya bu sayfaya sürükleyip bırakın.",
+                "No files shared yet. Add files or drag and drop them onto this page.",
+                "Noch keine Dateien freigegeben. Dateien hinzufügen oder hierher ziehen.",
+                "Aún no hay archivos compartidos. Añade o arrastra archivos a esta página.");
+            A("dr_share_add", "Paylaşılan dosya ekle...", "Share files...", "Dateien freigeben...", "Compartir archivos...");
+            A("dr_share_clear", "Listeyi temizle", "Clear shared", "Liste leeren", "Vaciar compartidos");
+            A("dr_drop_hint", "İpucu: Bir dosyayı bu sayfaya sürükleyip bırakırsanız seçili cihaza gönderilir; cihaz seçili değilse indirme listesine eklenir.",
+                "Tip: drag files onto this page to send to the selected device, or share them for QR download if none is selected.",
+                "Tipp: Dateien hierher ziehen, um sie an das gewählte Gerät zu senden oder per QR freizugeben.",
+                "Consejo: arrastra archivos aquí para enviarlos al dispositivo elegido o compartirlos por QR.");
+            A("dr_card_nearby", "Yakındaki cihazlar (otomatik keşif)", "Nearby devices (auto discovery)",
+                "Geräte in der Nähe (automatisch)", "Dispositivos cercanos (automático)");
+            A("dr_scan", "Yenile / Tara", "Scan / Refresh", "Suchen / Aktualisieren", "Buscar / Actualizar");
+            A("dr_send_files", "Seçili cihaza gönder...", "Send to selected...", "An Auswahl senden...", "Enviar al seleccionado...");
+            A("dr_send_manual", "IP ile gönder...", "Send by IP...", "Per IP senden...", "Enviar por IP...");
+            A("dr_manual_prompt", "Hedef cihazın IP adresini girin (isteğe bağlı :port):", "Enter target IP address (optional :port):",
+                "Ziel-IP-Adresse eingeben (optional :Port):", "Introduce la IP de destino (opcional :puerto):");
+            A("dr_col_device", "Cihaz adı", "Device", "Gerät", "Dispositivo");
+            A("dr_col_model", "Model / Sistem", "Model / OS", "Modell / System", "Modelo / SO");
+            A("dr_col_ip", "IP adresi", "IP address", "IP-Adresse", "Dirección IP");
+            A("dr_col_trust", "Güven", "Trust", "Vertrauen", "Confianza");
+            A("dr_trusted", "✓ İzinli kişi", "✓ Trusted", "✓ Vertraut", "✓ De confianza");
+            A("dr_unknown", "Yeni cihaz", "New device", "Neues Gerät", "Nuevo");
+            A("dr_card_privacy", "Özelleştirme ve gizlilik", "Customization & privacy",
+                "Anpassung & Datenschutz", "Personalización y privacidad");
+            A("dr_name", "Cihaz adım:", "Device name:", "Gerätename:", "Nombre del equipo:");
+            A("dr_apply", "Uygula", "Apply", "Übernehmen", "Aplicar");
+            A("dr_approve_label", "Gelen dosya onayı:", "Incoming approval:", "Empfangsbestätigung:", "Aprobación entrante:");
+            A("dr_approve_ask", "Her zaman onay sor", "Always ask before saving", "Immer nachfragen", "Preguntar siempre");
+            A("dr_approve_contacts", "İzinli kişilerden otomatik kabul et", "Auto-accept from trusted contacts",
+                "Von vertrauten Kontakten automatisch annehmen", "Aceptar automáticamente de contactos");
+            A("dr_approve_auto", "Herkesten otomatik kabul et", "Auto-accept from everyone",
+                "Von allen automatisch annehmen", "Aceptar automáticamente de todos");
+            A("dr_pin", "PIN kodu (isteğe bağlı):", "PIN code (optional):", "PIN-Code (optional):", "Código PIN (opcional):");
+            A("dr_pin_hint", "Boş bırakırsanız PIN sorulmaz. En fazla 8 karakter.", "Leave blank for no PIN. Up to 8 characters.",
+                "Leer lassen für keine PIN. Bis zu 8 Zeichen.", "Déjalo vacío para no pedir PIN. Máximo 8 caracteres.");
+            A("dr_lan_discovery", "Yerel ağda diğer cihazlara otomatik görün (LocalSend v2 uyumlu)",
+                "Auto-discover on local network (LocalSend v2 compatible)",
+                "Im lokalen Netz automatisch sichtbar sein (LocalSend v2)",
+                "Descubrimiento automático en red local (compatible LocalSend v2)");
+            A("dr_folder", "Kayıt klasörü:", "Save folder:", "Speicherordner:", "Carpeta de destino:");
+            A("dr_browse", "Gözat...", "Browse...", "Durchsuchen...", "Examinar...");
+            A("dr_open_folder", "Klasörü aç", "Open folder", "Ordner öffnen", "Abrir carpeta");
+            A("dr_card_contacts", "İzinli kişiler (güvenilir cihazlar)", "Trusted contacts (allowed devices)",
+                "Vertraute Kontakte (erlaubte Geräte)", "Contactos de confianza (permitidos)");
+            A("dr_contact_name", "Kişi / cihaz adı:", "Contact / device name:", "Kontakt- / Gerätename:", "Nombre / dispositivo:");
+            A("dr_contact_add", "Ekle", "Add", "Hinzufügen", "Añadir");
+            A("dr_contact_trust", "Seçili cihazı güvenilir yap", "Trust selected device",
+                "Auswahl als vertraut speichern", "Confiar en seleccionado");
+            A("dr_contact_remove", "Sil", "Remove", "Entfernen", "Eliminar");
+            A("dr_col_contact_id", "Kimlik / Parmak izi", "Identity / Fingerprint", "Kennung / Fingerabdruck", "Identidad / Huella");
+            A("dr_contact_hint", "“Sadece izinli kişiler” modundayken yalnızca bu listedeki ad veya cihaz kimliğine sahip göndericiler dosya gönderebilir.",
+                "When set to “Trusted contacts only”, only senders matching a name or device fingerprint in this list can send files.",
+                "Im Modus „Nur vertraute Kontakte“ dürfen nur Sender aus dieser Liste Dateien übertragen.",
+                "En el modo «Solo contactos de confianza», solo quienes estén en esta lista pueden enviar archivos.");
+            A("dr_card_activity", "Aktarım kaydı", "Activity log", "Aktivitätsprotokoll", "Registro de actividad");
+            A("dr_incoming_title", "Gelen dosya isteği", "Incoming file request", "Eingehende Dateiübertragung", "Solicitud de archivo");
+            A("dr_incoming_msg", "{0} ({1}) size dosya göndermek istiyor:", "{0} ({1}) wants to send you files:",
+                "{0} ({1}) möchte Dateien senden:", "{0} ({1}) quiere enviarte archivos:");
+            A("dr_incoming_files", "{0} dosya · toplam {1}", "{0} file(s) · total {1}",
+                "{0} Datei(en) · gesamt {1}", "{0} archivo(s) · total {1}");
+            A("dr_accept", "Kabul et", "Accept", "Annehmen", "Aceptar");
+            A("dr_accept_trust", "Kabul et ve güvenilir yap", "Accept & trust", "Annehmen & vertrauen", "Aceptar y confiar");
+            A("dr_decline", "Reddet", "Decline", "Ablehnen", "Rechazar");
+            A("dr_err_port", "Yerel paylaşım sunucusu başlatılamadı: {0}", "Could not start local drop server: {0}",
+                "Lokaler Freigabeserver konnte nicht gestartet werden: {0}", "No se pudo iniciar el servidor local: {0}");
+            A("dr_sent_ok", "Gönderildi ({0} dosya) → {1}", "Sent ({0} file(s)) → {1}",
+                "Gesendet ({0} Datei(en)) → {1}", "Enviado ({0} archivo(s)) → {1}");
+            A("dr_recv_ok", "Alındı: {0} ({1}) ← {2}", "Received: {0} ({1}) ← {2}",
+                "Empfangen: {0} ({1}) ← {2}", "Recibido: {0} ({1}) ← {2}");
+            A("dr_rejected", "Reddedildi: {0}", "Declined: {0}", "Abgelehnt: {0}", "Rechazado: {0}");
+            A("dr_cancelled", "Aktarım iptal edildi.", "Transfer cancelled.", "Übertragung abgebrochen.", "Transferencia cancelada.");
+            A("dr_blocked_contact", "Engellendi (izinli kişi değil): {0} ({1})", "Blocked (not in trusted contacts): {0} ({1})",
+                "Blockiert (kein vertrauter Kontakt): {0} ({1})", "Bloqueado (no es contacto): {0} ({1})");
+            A("dr_blocked_pin", "Engellendi (hatalı PIN): {0}", "Blocked (invalid PIN): {0}",
+                "Blockiert (falsche PIN): {0}", "Bloqueado (PIN incorrecto): {0}");
+            A("dr_blocked_rate", "Çok fazla hatalı PIN denemesi (60 sn kilit): {0}",
+                "Too many wrong PIN attempts (locked 60 s): {0}",
+                "Zu viele falsche PIN-Versuche (60 s gesperrt): {0}",
+                "Demasiados intentos de PIN (bloqueado 60 s): {0}");
+            A("dr_rotate_key", "QR yenile (yeni anahtar)", "Rotate QR key", "QR-Schlüssel erneuern", "Renovar clave QR");
+            A("dr_hotspot_no_profile", "Aktif internet bağlantısı profili olmadığı için Windows Hotspot açılamıyor. Ağ ayarlarından açabilirsiniz.",
+                "Windows Mobile Hotspot requires an active network connection profile. You can also open Windows Settings.",
+                "Windows-Hotspot benötigt ein aktives Netzwerkprofil. Öffne ggf. die Windows-Einstellungen.",
+                "La zona Wi-Fi de Windows requiere una conexión activa. También puedes abrir los ajustes de Windows.");
+            A("dr_card_text", "Metin ve pano paylaşımı", "Text & clipboard sharing",
+                "Text- & Zwischenablage-Freigabe", "Compartir texto y portapapeles");
+            A("dr_text_hint", "Kısa metin veya bağlantıları Web Drop sayfasında paylaşabilir ya da seçili cihaza gönderebilirsiniz.",
+                "Share short text or links on Web Drop, or send them directly to a selected device.",
+                "Teile kurze Texte oder Links über Web Drop oder sende sie direkt an ein Gerät.",
+                "Comparte texto o enlaces en Web Drop o envíalos directamente al dispositivo seleccionado.");
+            A("dr_text_share", "Web'de paylaş", "Share on Web", "Im Web teilen", "Compartir en Web");
+            A("dr_text_paste", "Panodan yapıştır", "Paste clipboard", "Aus Zwischenablage", "Pegar portapapeles");
+            A("dr_text_send_peer", "Seçili cihaza gönder", "Send to device", "An Gerät senden", "Enviar al dispositivo");
+            A("dr_text_copy_last", "Son metni kopyala", "Copy received", "Empfangenen kopieren", "Copiar recibido");
+            A("dr_text_received", "Metin alındı ({0}): {1}", "Text received ({0}): {1}",
+                "Text empfangen ({0}): {1}", "Texto recibido ({0}): {1}");
+            A("dr_web_send_files", "Dosya Gönder", "Send Files", "Dateien senden", "Enviar archivos");
+            A("dr_web_pick_btn", "Dosya Seç ve Gönder", "Choose & Send Files", "Dateien wählen & senden", "Elegir y enviar");
+            A("dr_web_download", "Bilgisayardan İndir", "Download from PC", "Vom PC herunterladen", "Descargar del PC");
+            A("dr_web_download_zip", "Tümünü İndir (.zip)", "Download All (.zip)", "Alle laden (.zip)", "Descargar todo (.zip)");
+            A("dr_web_text_title", "Metin / Bağlantı Paylaş", "Share Text / Link", "Text / Link teilen", "Compartir texto / enlace");
+            A("dr_web_send_text", "Metni Gönder", "Send Text", "Text senden", "Enviar texto");
+            A("dr_web_copy", "Kopyala", "Copy", "Kopieren", "Copiar");
+            A("dr_web_unlock", "Doğrula / Yenile", "Verify / Refresh", "Prüfen / Aktualisieren", "Verificar / Actualizar");
+
+            // Badges & shell footer
+            A("bdg_ready", "HAZIR", "READY", "BEREIT", "LISTO");
+            A("bdg_active", "AKTİF", "ACTIVE", "AKTIV", "ACTIVO");
+            A("bdg_error", "HATA", "ERROR", "FEHLER", "ERROR");
+            A("bdg_armed", "KURULU", "ARMED", "AKTIV", "ARMADO");
+            A("bdg_idle", "BOŞTA", "IDLE", "BEREIT", "INACTIVO");
+            A("bdg_on", "AÇIK", "ON", "AN", "SÍ");
+            A("bdg_off", "KAPALI", "OFF", "AUS", "NO");
+            A("bdg_starting", "BAŞLIYOR", "STARTING", "STARTET", "INICIANDO");
+            A("nav_footer", "%100 Yerel · Windows", "100% Local · Windows", "100 % Lokal · Windows", "100 % Local · Windows");
+
+            // Security warnings
+            A("uac_lpe_warn", "Uyarı: Companian kullanıcı tarafından yazılabilir bir klasörde bulunuyor:\n{0}\n\nYönetici görev kısayolu oluşturursanız, bu bilgisayara bulaşan normal yetkili bir yazılım exe dosyasını değiştirip UAC onayı olmadan yönetici yetkisi alabilir.\n\nDaha güvenli kullanım için Program Files altına taşımanız önerilir. Yine de devam edilsin mi?",
+                "Warning: Companian is located in a user-writable folder:\n{0}\n\nAn elevated scheduled task pointing here could allow non-admin malware to replace the executable and gain administrator rights without a UAC prompt.\n\nMoving the app under Program Files is recommended. Continue anyway?",
+                "Warnung: Companian liegt in einem für Benutzer beschreibbaren Ordner:\n{0}\n\nEine Aufgabe mit höchsten Rechten könnte hier von Schadsoftware zur Rechteausweitung missbraucht werden.\n\nTrotzdem fortfahren?",
+                "Aviso: Companian está en una carpeta escribible por el usuario:\n{0}\n\nUna tarea elevada aquí podría permitir que software malicioso reemplace el ejecutable y obtenga privilegios de administrador.\n\n¿Continuar de todos modos?");
+            A("su_import_files_warn", "Bu kurulum listesi {0} adet yerel kurulum dosyası (.exe/.msi/.msix) içeriyor:\n{1}\n\nYalnızca güvendiğiniz kaynaklardan gelen listeleri yükleyin. Devam edilsin mi?",
+                "This install list includes {0} local installer file(s):\n{1}\n\nOnly import lists from sources you trust. Continue?",
+                "Diese Installationsliste enthält {0} lokale Setup-Datei(en):\n{1}\n\nNur Listen aus vertrauenswürdigen Quellen laden. Fortfahren?",
+                "Esta lista incluye {0} archivo(s) instalador(es) local(es):\n{1}\n\nImporta solo listas de confianza. ¿Continuar?");
+
+            // Clicker upgrades
+            A("clk_jitter", "Rastgele sapma (±ms):", "Random jitter (±ms):", "Zufällige Abweichung (±ms):", "Variación aleatoria (±ms):");
+            A("clk_input_mode", "Mod:", "Mode:", "Modus:", "Modo:");
+            A("clk_mode_mouse", "Fare tıklaması", "Mouse click", "Mausklick", "Clic de ratón");
+            A("clk_mode_key", "Klavye tuşu", "Keyboard key", "Tastendruck", "Tecla del teclado");
+            A("clk_key_label", "Tuş:", "Key:", "Taste:", "Tecla:");
+
+            // Settings upgrades
+            A("st_hk_start", "Başlat/Durdur:", "Start/Stop:", "Start/Stopp:", "Iniciar/Detener:");
+            A("st_hk_capture", "Konum yakala:", "Pick cursor:", "Position:", "Capturar:");
+            A("st_check_update", "Güncellemeleri denetle", "Check for updates", "Nach Updates suchen", "Buscar actualizaciones");
+            A("st_update_checking", "Denetleniyor...", "Checking...", "Prüfe...", "Comprobando...");
+            A("st_update_latest", "Güncelsiniz (v{0}).", "You are up to date (v{0}).", "Aktuell (v{0}).", "Estás actualizado (v{0}).");
+            A("st_update_avail", "Yeni sürüm var: {0}\nİndirme sayfası açılsın mı?",
+                "New version available: {0}\nOpen the releases page?",
+                "Neue Version verfügbar: {0}\nDownload-Seite öffnen?",
+                "Nueva versión disponible: {0}\n¿Abrir la página de descargas?");
+            A("st_update_err", "Güncelleme denetlenemedi: {0}", "Could not check for updates: {0}",
+                "Updateprüfung fehlgeschlagen: {0}", "No se pudo comprobar: {0}");
+
+            // French translations for the main navigation, clicker workflow, drop page and common settings.
             AF("nav_clicker", "Clic automatique"); AF("nav_shutdown", "Minuterie d’arrêt"); AF("nav_awake", "Garder actif");
-            AF("nav_reminder", "Rappels"); AF("nav_setup", "Installation groupée"); AF("nav_settings", "Paramètres");
+            AF("nav_reminder", "Rappels"); AF("nav_setup", "Installation groupée"); AF("nav_drop", "Partage local"); AF("nav_settings", "Paramètres");
+            AF("clk_window_selected", "Fenêtre cible : {0} (+{1}, +{2})");
+            AF("clk_window_none", "Aucune fenêtre cible sélectionnée.");
+            AF("clk_jitter", "Variation (±ms) :"); AF("clk_input_mode", "Mode :");
+            AF("clk_mode_mouse", "Clic souris"); AF("clk_mode_key", "Touche clavier"); AF("clk_key_label", "Touche :");
+            AF("bdg_ready", "PRÊT"); AF("bdg_active", "ACTIF"); AF("bdg_error", "ERREUR");
+            AF("bdg_armed", "ARMÉ"); AF("bdg_idle", "INACTIF"); AF("bdg_on", "ACTIVÉ");
+            AF("bdg_off", "DÉSACTIVÉ"); AF("bdg_starting", "DÉMARRAGE"); AF("nav_footer", "100 % Local · Windows");
+            AF("dr_sub", "Envoyez et recevez des fichiers directement entre iPhone, Android, Samsung, Huawei, Xiaomi et PC — 100 % local.");
+            AF("dr_privacy_note", "Transfert direct 100 % local · Vos fichiers ne passent par aucun serveur tiers.");
+            AF("dr_status_off", "Partage désactivé"); AF("dr_status_ready", "Prêt · {0}");
+            AF("dr_vis_label", "Visibilité :"); AF("dr_vis_off", "Désactivé (masqué)");
+            AF("dr_vis_everyone", "Tout le monde (réseau local / Hotspot)"); AF("dr_vis_contacts", "Contacts de confiance uniquement");
+            AF("dr_card_hotspot", "Connexion directe — Point d’accès Windows");
+            AF("dr_hotspot_on", "Hotspot actif"); AF("dr_hotspot_off", "Hotspot inactif");
+            AF("dr_hotspot_start", "Activer le Hotspot"); AF("dr_hotspot_stop", "Arrêter le Hotspot");
+            AF("dr_rotate_key", "Renouveler QR"); AF("dr_card_text", "Partage de texte et presse-papiers");
+            AF("dr_web_send_files", "Envoyer des fichiers"); AF("dr_web_pick_btn", "Choisir et envoyer");
+            AF("dr_web_download", "Télécharger depuis le PC"); AF("dr_web_download_zip", "Tout télécharger (.zip)");
+            AF("dr_web_text_title", "Partager un texte / lien"); AF("dr_web_send_text", "Envoyer le texte");
+            AF("dr_web_copy", "Copier"); AF("dr_web_unlock", "Vérifier / Actualiser");
+            AF("dr_card_web", "Partage Web instantané & Code QR"); AF("dr_card_nearby", "Appareils à proximité");
+            AF("dr_card_privacy", "Personnalisation et confidentialité"); AF("dr_card_contacts", "Contacts de confiance");
+            AF("dr_card_activity", "Journal d’activité");
+            AF("sd_sub", "Éteint, redémarre ou met le PC en veille à la fin du délai.");
+            AF("sd_start", "Démarrer le minuteur"); AF("sd_cancel", "Annuler"); AF("sd_idle", "Aucun minuteur actif");
+            AF("aw_sub", "Empêche le PC et l’écran de se mettre en veille.");
+            AF("aw_enable", "Activer"); AF("aw_disable", "Désactiver");
+            AF("rm_sub", "Affiche une notification après le délai choisi.");
+            AF("rm_add", "Ajouter"); AF("rm_remove", "Supprimer");
+            AF("su_start", "Installer la sélection"); AF("su_stop", "Arrêter");
+            AF("st_hk_start", "Démarrer/Arrêter :"); AF("st_hk_capture", "Position :");
+            AF("st_check_update", "Vérifier les mises à jour");
+            AF("tr_show", "Afficher"); AF("tr_exit", "Quitter");
+            AF("err", "Erreur");
             AF("clk_sub", "Clique automatiquement à l’endroit choisi, à la vitesse et au nombre souhaités.");
             AF("clk_card_pos", "Position du clic"); AF("clk_pos_cursor", "Position actuelle du curseur");
             AF("clk_pos_fixed", "Position fixe :"); AF("clk_pos_window", "Suivre une position dans une fenêtre");

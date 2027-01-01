@@ -2,13 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace Companian
 {
-    /// <summary>Simple key=value settings stored in %APPDATA%\Companian\settings.ini.</summary>
+    /// <summary>Simple key=value settings stored in %APPDATA%\Companian\settings.ini, with DPAPI secret helpers.</summary>
     internal sealed class Settings
     {
+        private const string DpapiPrefix = "dpapi:";
+        private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("Companian.Settings.v1");
+
         private readonly Dictionary<string, string> values =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
@@ -59,6 +63,49 @@ namespace Companian
         {
             string v;
             return values.TryGetValue(key, out v) ? v : def;
+        }
+
+        public string GetRaw(string key)
+        {
+            string v;
+            return values.TryGetValue(key, out v) ? v : null;
+        }
+
+        public string GetSecret(string key, string def)
+        {
+            string raw = Get(key, null);
+            if (string.IsNullOrEmpty(raw)) return def;
+            if (!raw.StartsWith(DpapiPrefix, StringComparison.Ordinal)) return raw;
+            try
+            {
+                byte[] encrypted = Convert.FromBase64String(raw.Substring(DpapiPrefix.Length));
+                byte[] plain = UnprotectBytes(encrypted);
+                return Encoding.UTF8.GetString(plain);
+            }
+            catch (FormatException) { return def; }
+            catch (CryptographicException) { return def; }
+        }
+
+        public void SetSecret(string key, string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                values[key] = "";
+                return;
+            }
+            byte[] plain = Encoding.UTF8.GetBytes(value);
+            byte[] encrypted = ProtectBytes(plain);
+            values[key] = DpapiPrefix + Convert.ToBase64String(encrypted);
+        }
+
+        public static byte[] ProtectBytes(byte[] data)
+        {
+            return ProtectedData.Protect(data, Entropy, DataProtectionScope.CurrentUser);
+        }
+
+        public static byte[] UnprotectBytes(byte[] data)
+        {
+            return ProtectedData.Unprotect(data, Entropy, DataProtectionScope.CurrentUser);
         }
 
         public int GetInt(string key, int def)

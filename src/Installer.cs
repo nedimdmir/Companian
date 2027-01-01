@@ -94,6 +94,7 @@ namespace Companian
             SetAutostart(false, null);
             TryDeleteFile(StartMenuShortcut);
             TryDeleteFile(DesktopShortcut);
+            ElevatedShortcut.CleanupOnUninstall();
             try { Registry.CurrentUser.DeleteSubKeyTree(UninstallKey); }
             catch (ArgumentException) { }
             TryDeleteDir(Settings.Dir);

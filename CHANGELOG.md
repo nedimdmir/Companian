@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.8.0 — 2026-12-30
+
+### Security hardening
+- Close LocalSend name-spoofing bypass in `ContactsOnly` mode: strictly match cryptographic certificate fingerprints.
+- Add QR access key (`?k=<random>` + `HttpOnly; SameSite=Strict` cookie) and `Origin`/`Host` CSRF verification to Web Drop.
+- Replace Web Drop wildcard upload tokens with per-file single-use tokens, enforce approved filename/size limits (`413`), check free disk space (`507`), and write NTFS `Zone.Identifier` (Mark-of-the-Web) on received files.
+- Add per-IP PIN brute-force lockout (`429` after 5 wrong attempts), constant-time comparisons, `POST /web/auth` cookie auth (no PIN in URLs), and DPAPI encryption for stored PIN (`settings.ini`) and TLS certificate password (`drop-cert.key`).
+- Fix SSRF/endpoint validation in multicast discovery and `/register` (`http`/`https` only, ports `1024–65535`, private LAN IPv4 only, 10 s reply cooldown).
+- Pin peer TLS certificate SHA-256 fingerprint on outgoing HTTPS transfers when known.
+- Add DoS protections: max 16 concurrent TCP clients, max 64 HTTP headers, serialized incoming transfer prompt (`429` when busy), per-session cancellation, and Windows reserved filename sanitization (`CON`, `PRN`, `AUX`, `NUL`, `COM1–9`, `LPT1–9`).
+- Fix MSIX/APPX PowerShell command injection in `Setup.cs` (pass package path via `$env:COMPANIAN_PKG_PATH`) and warn when importing setup `.json` lists containing local installers.
+- Warn before creating an elevated scheduled task pointing to a user-writable folder (`ElevatedShortcut.IsUserWritableLocation`).
+
+### Performance (low-end PC optimization)
+- True lazy page construction: only the sidebar and active landing page are built on startup.
+- Zero `powershell.exe` spawned at startup (Hotspot queried only when opening File Drop).
+- Smart `secondTimer`: stops completely when no shutdown timer, keep-awake, or reminders are active (0% idle CPU).
+- Cached GDI brushes/pens inside `Theme` (with proper `Dispose()`) to eliminate per-frame allocations.
+- Debounced responsive layout resizing and automatic narrow-window text box scaling.
+
+### New features & fixes
+- Drop: add **text/clipboard sharing** (PC ↔ Phone, Web Drop & LocalSend v2 `text/plain`), **Download All (.zip)** via built-in `ZipArchive`, QR key rotation, HTTP fallback for manual IP sends, accurate receive progress `%`, Web Drop `try/catch` + auto-unlock, and `NO_PROFILE` Hotspot messaging.
+- Expand built-in `QrCode` generator to ISO/IEC 18004 Versions **1–9** (up to 230 UTF-8 bytes) with BCH(18,6) version info.
+- Auto Clicker: add **random jitter (±ms)** and **keyboard key mode** (`Space`, `Enter`, `Tab`, `Esc`, `E/F/R`, `1–5`).
+- Settings: add **customizable global hotkeys** (`F4/F6/F7/F9/F10` and `F8/F11/F12`) and on-demand **Check for updates**.
+- Persist reminders in `%APPDATA%\Companian\reminders.json`.
+- Localize all status badges and sidebar footer, and expand French translations.
+- Add permanent security & regression test suite (`tests/RunTests.cs`) executed via `./build.ps1 -Test` in GitHub Actions.
+
+## 1.7.0 — 2026-12-30
+
+- Add **File Drop** (`nav_drop`): 100% local, direct file sharing with zero third-party servers or cloud dependency.
+  - Direct **Windows Mobile Hotspot** toggle + **Wi-Fi QR code** so phones not on the same Wi-Fi/router can connect in one scan.
+  - Zero-install **Web Drop & QR code** (plain HTTP mobile web app for iPhone, Android, Samsung, Huawei, Xiaomi browsers) with multi-file upload progress and downloadable shared files.
+  - Local network auto-discovery and encrypted HTTPS file transfer (LocalSend v2 protocol compatible).
+  - Full customization & privacy controls: device name, visibility (**Off / Everyone / Trusted contacts only**), trusted contacts list, approval policy (ask / auto for contacts / auto for everyone), optional PIN, save folder and drag-and-drop.
+- Add pure C# built-in QR code generator (`src/QrCode.cs`) with no external dependencies.
+- Redesign UI with responsive card layouts, proportional table columns, rounded corporate dark/light themes, double-buffered rendering, pill status badges and live sidebar activity dots.
+- Improve startup & runtime performance: lazy-initialize Bulk Install catalog, sniff local installer EXEs on a background thread, and start Drop server asynchronously after first paint.
+- Fix French `Lang.T` `IndexOutOfRangeException` crash on untranslated keys.
+- Fix clicker window-target button label restoration and stop overwriting fixed X/Y coordinates.
+- Fix `ElevatedShortcut` Task Scheduler registration on non-US locales by using locale-independent XML and clean up the task/shortcut during uninstall.
+- Align `app.manifest` version (`1.7.0.0`) and README language count (5 languages).
+
 ## 1.6.0 — 2026-12-27
 
 - Add a window-relative auto-click target that follows the selected window when it moves.

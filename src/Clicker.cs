@@ -13,6 +13,8 @@ namespace Companian
     {
         public bool UseFixedPosition;
         public bool UseWindowPosition;
+        public bool SendKeyMode;
+        public ushort VirtualKey;
         public int X;
         public int Y;
         public IntPtr TargetWindow;
@@ -21,20 +23,16 @@ namespace Companian
         public ClickButton Button;
         public bool DoubleClick;
         public int IntervalMs;
+        public int JitterMs;
         public RepeatMode Mode;
         public int Count;
         public int DurationSec;
         public int DelaySec;
-        /// <summary>When set, the clicker walks through these steps instead of clicking one spot.
-        /// Position, button, click type and interval then come from each step, and
-        /// <see cref="Count"/> means "rounds through the list" instead of clicks.</summary>
         public List<ClickStep> Steps;
-        /// <summary>Clicks that would land on this window are skipped, so the
-        /// clicker can never press its own Start/Stop button.</summary>
         public IntPtr OwnWindow;
     }
 
-    /// <summary>Runs mouse clicks on a background thread with millisecond timing.</summary>
+    /// <summary>Runs mouse clicks or key presses on a background thread with millisecond timing.</summary>
     internal sealed class Clicker
     {
         private volatile bool stopRequested;
@@ -43,23 +41,11 @@ namespace Companian
         private volatile int currentStep = -1;
         private volatile int currentRound;
 
-        /// <summary>Index of the step being run in sequence mode, or -1.</summary>
-        public int CurrentStep
-        {
-            get { return currentStep; }
-        }
+        public int CurrentStep { get { return currentStep; } }
+        public int CurrentRound { get { return currentRound; } }
 
-        /// <summary>1-based round through the step list in sequence mode.</summary>
-        public int CurrentRound
-        {
-            get { return currentRound; }
-        }
-
-        /// <summary>Seconds left before clicking starts (raised once per second during the start delay).</summary>
         public event Action<int> Countdown;
-        /// <summary>Click count so far (raised at most ~10 times per second).</summary>
         public event Action<int> Progress;
-        /// <summary>Total clicks when the run ends, for any reason.</summary>
         public event Action<int> Finished;
         public event Action Failed;
 
@@ -77,7 +63,6 @@ namespace Companian
             currentRound = 0;
             if (options.Steps != null)
             {
-                // Work on a private copy so editing the list in the UI cannot affect a running sequence.
                 List<ClickStep> copy = new List<ClickStep>();
                 foreach (ClickStep s in options.Steps) copy.Add(s.Clone());
                 options.Steps = copy;
@@ -95,6 +80,7 @@ namespace Companian
 
         private void Run(ClickerOptions o)
         {
+            Random rng = new Random();
             Native.timeBeginPeriod(1);
             try
             {
@@ -106,7 +92,7 @@ namespace Companian
 
                 if (o.Steps != null)
                 {
-                    RunSequence(o);
+                    RunSequence(o, rng);
                     return;
                 }
 
@@ -121,7 +107,7 @@ namespace Companian
                     if (o.Mode == RepeatMode.Duration && sw.ElapsedMilliseconds >= durationMs) break;
 
                     bool failed;
-                    if (ClickOnce(o, out failed)) Interlocked.Increment(ref clicks);
+                    if (ActionOnce(o, out failed)) Interlocked.Increment(ref clicks);
                     else if (failed) { Raise(Failed); return; }
 
                     long now = sw.ElapsedMilliseconds;
@@ -131,13 +117,20 @@ namespace Companian
                         Raise(Progress, clicks);
                     }
 
-                    next += o.IntervalMs;
+                    int stepInterval = o.IntervalMs;
+                    if (o.JitterMs > 0)
+                    {
+                        int delta = rng.Next(-o.JitterMs, o.JitterMs + 1);
+                        stepInterval = Math.Max(1, stepInterval + delta);
+                    }
+
+                    next += stepInterval;
                     long wait = next - sw.ElapsedMilliseconds;
                     if (o.Mode == RepeatMode.Duration)
                         wait = Math.Min(wait, durationMs - sw.ElapsedMilliseconds);
 
                     if (wait < -250)
-                        next = sw.ElapsedMilliseconds; // fell far behind (e.g. system busy): resync
+                        next = sw.ElapsedMilliseconds;
                     else if (wait > 0)
                         SleepInterruptible(wait);
                 }
@@ -149,8 +142,7 @@ namespace Companian
             }
         }
 
-        /// <summary>Clicks every step in order, waiting each step's own delay after its click.</summary>
-        private void RunSequence(ClickerOptions o)
+        private void RunSequence(ClickerOptions o, Random rng)
         {
             List<ClickStep> steps = o.Steps;
             Stopwatch sw = Stopwatch.StartNew();
@@ -181,6 +173,8 @@ namespace Companian
                     }
 
                     long wait = s.DelayMs;
+                    if (o.JitterMs > 0)
+                        wait = Math.Max(0, wait + rng.Next(-o.JitterMs, o.JitterMs + 1));
                     if (o.Mode == RepeatMode.Duration)
                         wait = Math.Min(wait, durationMs - sw.ElapsedMilliseconds);
                     if (wait > 0 && !SleepInterruptible(wait)) return;
@@ -188,9 +182,16 @@ namespace Companian
             }
         }
 
-        private static bool ClickOnce(ClickerOptions o, out bool failed)
+        private static bool ActionOnce(ClickerOptions o, out bool failed)
         {
             failed = false;
+            if (o.SendKeyMode)
+            {
+                if (o.OwnWindow != IntPtr.Zero && Native.GetForegroundWindow() == o.OwnWindow)
+                    return false;
+                if (!Native.SendKey(o.VirtualKey)) { failed = true; return false; }
+                return true;
+            }
             if (o.UseWindowPosition)
             {
                 Native.RECT rect;
